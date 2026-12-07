@@ -278,12 +278,16 @@ export function simulate(scripts, message, options = {}) {
         return ok;
       }
       case 'anyof':
-        return test.tests.some((x) => evalTest(x, ctx));
-      case 'allof':
-        return test.tests.every((x) => evalTest(x, ctx));
+      case 'allof': {
+        // a part of a group that failed as a whole is no reason either
+        const saved = ctx.hit;
+        const ok = test.name === 'anyof' ? test.tests.some((x) => evalTest(x, ctx)) : test.tests.every((x) => evalTest(x, ctx));
+        if (!ok) ctx.hit = saved;
+        return ok;
+      }
       case 'exists': {
         const ok = strs(pos[0]).every((h) => (message.headers[h.toLowerCase()] ?? []).length > 0);
-        if (ok) ctx.hit = { kind: 'exists', header: strs(pos[0]).join(', ') };
+        if (ok && !ctx.hit) ctx.hit = { kind: 'exists', header: strs(pos[0]).join(', ') };
         return ok;
       }
       case 'size': {
@@ -356,7 +360,8 @@ export function simulate(scripts, message, options = {}) {
 
   /** Records which condition matched (shown as the reason a rule fired). */
   function hit(ok, ctx, { kind, header, part = 'all', tags }) {
-    if (ok && !ctx.hit) {
+    // :count and :value compare numbers, not a key in the header: the test text says it better
+    if (ok && !ctx.hit && tags[':count'] === undefined && tags[':value'] === undefined) {
       const match = ['is', 'contains', 'matches', 'regex'].find((m) => tags[`:${m}`] !== undefined) ?? 'is';
       ctx.hit = { kind, header, part, match, value: ctx.key };
     }

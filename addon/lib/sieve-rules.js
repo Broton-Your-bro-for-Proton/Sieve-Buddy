@@ -184,7 +184,7 @@ export function describeCondition(c) {
 /** Why a simulated rule fired: the condition that matched, else its test, shortened. */
 export function firedReason(fired) {
   if (fired.hit && (fired.hit.kind === 'exists' || fired.hit.value !== undefined)) return describeCondition(fired.hit);
-  const test = fired.test.replace(/s+/g, ' ');
+  const test = fired.test.replace(/\s+/g, ' ');
   return test.length > 60 ? `${test.slice(0, 59)}…` : test;
 }
 

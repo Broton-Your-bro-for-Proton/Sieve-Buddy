@@ -185,7 +185,8 @@ export function sectionInsertPoint(section) {
  */
 function sendersOf(descs) {
   for (const d of descs) {
-    if (d?.kind === 'address' && d.match === 'is' && d.headers.length === 1 && d.headers[0] === 'from' && ['all', 'domain'].includes(d.part)) {
+    // a ${variable} key stands for any sender
+    if (d?.kind === 'address' && d.match === 'is' && d.headers.length === 1 && d.headers[0] === 'from' && ['all', 'domain'].includes(d.part) && !d.keys.some((k) => k.includes('${'))) {
       return d.keys.map((k) => ({ part: d.part, value: k.toLowerCase() }));
     }
   }
@@ -323,7 +324,8 @@ export function resolveSection(text, choice, rule, hints) {
   const section = auto ? chooseSection(sections, rule, hints) : (sections.find((s) => s.title === choice || s.index === choice) ?? chooseSection(sections, rule, hints));
   if (!section) return { section: null, at: null };
   const displaced = displacedBy(section, rule);
-  // the automatic choice never takes messages away from other rules; an explicit one may, with a warning
+  // the automatic choice never takes messages away from other rules (a rule for named senders has priority for
+  // exactly those senders, see relationTo); an explicit choice may, with a warning
   if (auto && displaced.length) return { section: null, at: null, skipped: { title: section.title, displaced } };
   return { section, at: sectionInsertPoint(section), displaced };
 }

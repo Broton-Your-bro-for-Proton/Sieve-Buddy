@@ -395,3 +395,37 @@ test('long rule lists in notes stop after three names', async () => {
   const rules = ['A', 'B', 'C', 'D', 'E'].map((folder, i) => ({ folder, line: i + 1 }));
   assert.equal(ruleList(rules), '“A” (line 1), “B” (line 2), “C” (line 3) … and 2 more');
 });
+
+test('the reason without a recorded condition is the test text, whitespace collapsed', async () => {
+  const { firedReason } = await import('../addon/lib/sieve-rules.js');
+  assert.equal(firedReason({ test: 'else', hit: null }), 'else');
+  assert.equal(firedReason({ test: 'header :is\n   "subject" "x"', hit: null }), 'header :is "subject" "x"');
+});
+
+test('a sender given as a variable may be anyone', async () => {
+  const { relationTo } = await import('../addon/lib/sieve-sections.js');
+  const { parseSieve } = await import('../addon/lib/sieve-ast.js');
+  const test = parseSieve('if address :is "from" "${sender}" { keep; }').commands[0].test;
+  assert.notEqual(relationTo(tracking, test), 'disjoint');
+});
+
+test('a heading over require and the spam guard stays above them when a rule goes before the first block', () => {
+  const sieve = withExt(`if header :contains "subject" "Password" {\n  fileinto "Accounts";\n  stop;\n}`).replace(/^/, '# My filters\n');
+  const { plan, errors } = planRule({ scripts: [{ id: 'f', name: 'All', sieve }], rule: tracking, message: trackingMail });
+  assert.deepEqual(errors, []);
+  assert.match(plan.sieve, /^# My filters\nrequire/);
+  assert.ok(plan.sieve.indexOf('tracking@example.com') > plan.sieve.indexOf('spamtest'), 'below the spam guard');
+});
+
+test('the automatic choice offers no button when it cannot place the rule before the block', () => {
+  const sieve = withExt(`if address :is "from" "dad@example.com" {\n  fileinto "People";\n  stop;\n}\nelsif header :contains "subject" "Password" {\n  fileinto "Accounts";\n  stop;\n}`);
+  const { plan } = planRule({ scripts: [{ id: 'f', name: 'All', sieve }], rule: tracking, message: trackingMail });
+  assert.equal(plan.blocked, undefined);
+});
+
+test('a catch-all note goes away when the rule ends up before a block that catches the mail', () => {
+  const sieve = withExt(`if header :contains "subject" "Password" {\n  fileinto "Accounts";\n  stop;\n}\n\nif exists "list-unsubscribe" {\n  fileinto "Newsletter";\n}`);
+  const { notes, after } = planRule({ scripts: [{ id: 'f', name: 'All', sieve }], rule: tracking, message: trackingMail });
+  assert.equal(after.folder, 'Parcels');
+  assert.ok(!notes.some((n) => n.includes('catch-all')), notes.join(' | '));
+});

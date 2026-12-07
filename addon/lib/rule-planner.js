@@ -114,13 +114,6 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
   }
 
   const notes = [];
-  if (plan.catchAll) {
-    notes.push(
-      plan.catchAll.stop
-        ? t('Inserted before the catch-all rule in line {line} and ended with “stop”, so that rule keeps collecting only what no other rule took.', { line: plan.catchAll.before })
-        : t('Inserted before the catch-all rule in line {line}, so that rule keeps collecting only what no other rule took.', { line: plan.catchAll.before }),
-    );
-  }
   let after = null;
   if (message) {
     const run = (p) => {
@@ -145,7 +138,8 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
         const own = blocker && blocker.scriptId === plan.targetId && lineInBase(plan.sieve, base, blocker.line);
         if (own) {
           const rule = ruleName(base, own, blocker);
-          plan = { ...plan, blocked: { line: own, rule } };
+          // the way out is the automatic choice, which places the rule before that block
+          if (section !== 'auto') plan = { ...plan, blocked: { line: blocker.line, rule } };
           notes.push(t('This message never reaches the rule here: “{rule}” (line {line}) catches it first ({reason}).', { rule, line: blocker.line, reason: firedReason(blocker) }));
         } else {
           notes.push(
@@ -161,8 +155,14 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
   const shown = (list) => list?.map((d) => ({ ...d, line: lineInBase(plan.before || plan.sieve, plan.sieve, d.line) ?? d.line }));
   if (plan.section?.displaced) plan.section = { ...plan.section, displaced: shown(plan.section.displaced) };
   if (plan.skipped) plan.skipped = { ...plan.skipped, displaced: shown(plan.skipped.displaced) };
+  // notes about where the rule ended up come first; they describe the final plan, not the first try
+  const catchAll =
+    plan.catchAll &&
+    (plan.catchAll.stop
+      ? t('Inserted before the catch-all rule in line {line} and ended with “stop”, so that rule keeps collecting only what no other rule took.', { line: plan.catchAll.before })
+      : t('Inserted before the catch-all rule in line {line}, so that rule keeps collecting only what no other rule took.', { line: plan.catchAll.before }));
   const note = sectionNote({ skipped: plan.skipped, section: plan.section, displaced: plan.section?.displaced });
-  if (note) notes.unshift(note);
+  notes.unshift(...[note, catchAll].filter(Boolean));
 
   const conflicts = rule.conditions.length === 1 ? proposeRule(scripts, rule).conflicts : [];
   const errors = lintSieve(plan.sieve, { dialect }).filter((i) => i.severity === 'error');
@@ -241,11 +241,12 @@ function placeBeforeBlocker(plan, rule, after, run) {
   const sections = findSections(base);
   for (const blocker of blockers) {
     // the first rule of a section: the new block goes above its heading, not under it
-    const heading = sections.find((s) => s.rules[0]?.line === blocker.line);
+    // (only a plain heading: one over require or the spam guard stays above them)
+    const heading = sections.find((s) => s.rules[0]?.line === blocker.line && s.setupEnd === s.headerEnd);
     for (const stop of [false, true]) {
       try {
         const sieve = insertRuleBefore(base, blocker.line, rule, { stop, at: heading?.start });
-        const candidate = { ...plan, section: null, skipped: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: heading?.line ?? blocker.line })) };
+        const candidate = { ...plan, section: null, skipped: null, catchAll: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: heading?.line ?? blocker.line })) };
         const result = run(candidate);
         if (ruleReached(result, rule.actions)) {
           // lines in notes refer to the text the user sees, after the insertion
