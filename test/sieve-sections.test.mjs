@@ -266,7 +266,8 @@ test('the automatic choice skips a section inside a chain that would take messag
 test('an explicitly chosen section inside a chain gets an elsif and a warning', () => {
   const { plan, notes } = planRule({ scripts: [{ id: 'f', name: 'All', sieve: CHAIN }], rule: unsubscribe, section: 'Newsletter' });
   assert.match(plan.sieve, /"news@example\.com" \{\n  fileinto "Newsletter";\n  stop;\n\}\nelsif exists "list-unsubscribe" \{\n    fileinto "Newsletter";\n\}\n\n# Categories\nelsif/);
-  assert.deepEqual(plan.section.displaced, [{ folder: 'Shops', line: 23 }]);
+  // the line in the text shown with the new elsif, not in the original
+  assert.deepEqual(plan.section.displaced, [{ folder: 'Shops', line: 26, kind: 'possible' }]);
   assert.match(notes[0], /“Shops”/);
 });
 
@@ -317,4 +318,114 @@ test('prefersStop: only when most filing rules end with stop', () => {
   assert.equal(prefersStop([script(true, false, false)]), false);
   assert.equal(prefersStop([script(true, true)]), false, 'too few rules to judge');
   assert.equal(prefersStop([script(true, true), 'if {']), false);
+});
+
+// A shipping mail whose subject also hits an account rule that sits earlier in the same chain.
+const SHOP = withExt(`# People
+if address :is "from" "dad@example.com" {
+  fileinto "People";
+  stop;
+}
+
+# Accounts
+if header :contains "subject" ["Login", "Password"] {
+  fileinto "Accounts";
+  stop;
+}
+
+# Parcels
+elsif address :is "from" "dispatch@example.com" {
+  fileinto "Parcels";
+  stop;
+}
+
+# Shops
+elsif address :domain "from" "example.com" {
+  fileinto "Shops";
+  stop;
+}
+elsif address :domain "from" "example.net" {
+  fileinto "Other";
+  stop;
+}
+elsif address :matches "to" "news.*@example.org" {
+  fileinto "Newsletter";
+  stop;
+}`);
+const tracking = { conditions: [{ kind: 'address', header: 'from', match: 'is', value: 'tracking@example.com' }], actions: { fileinto: 'Parcels', stop: true } };
+const trackingMail = { headers: { from: ['Shop <tracking@example.com>'], subject: ['Your one-time password for the delivery'] }, size: 100 };
+
+test('a rule for one sender takes nothing from rules for other senders or broader ones', async () => {
+  const { relationTo } = await import('../addon/lib/sieve-sections.js');
+  const { parseSieve } = await import('../addon/lib/sieve-ast.js');
+  const test = (code) => parseSieve(`if ${code} { keep; }`).commands[0].test;
+  assert.equal(relationTo(tracking, test('address :domain "from" "example.net"')), 'disjoint');
+  assert.equal(relationTo(tracking, test('address :domain "from" "example.com"')), 'narrower');
+  assert.equal(relationTo(tracking, test('address :matches "to" "news.*@example.org"')), 'narrower', 'it only takes mail from the sender it names');
+  assert.equal(relationTo(tracking, test('address :is "from" "tracking@example.com"')), 'overlap');
+  const domain = { ...tracking, conditions: [{ kind: 'address', header: 'from', part: 'domain', match: 'is', value: 'example.com' }] };
+  assert.equal(relationTo(domain, test('address :is "from" "dispatch@example.com"')), 'overlap', 'a broader rule takes mail from a narrower one');
+  assert.equal(relationTo(unsubscribe, test('address :domain "from" "example.net"')), 'possible');
+});
+
+test('the automatic choice places the rule above the heading of the block that catches the mail, and names why', () => {
+  const { plan, notes, after } = planRule({ scripts: [{ id: 'f', name: 'All', sieve: SHOP }], rule: tracking, message: trackingMail });
+  assert.equal(after.folder, 'Parcels');
+  assert.equal(plan.section, null);
+  assert.match(plan.sieve, /"tracking@example.com" \{\n {4}fileinto "Parcels";\n {4}stop;\n\}\n\n# Accounts\nif header/);
+  assert.equal(notes.length, 1);
+  // the line in the text shown, below the new block
+  assert.match(notes[0], /^Placed before “Accounts” \(line 22\): .*\(Header subject contains “Password”\)/);
+  assert.match(plan.sieve.split('\n')[21], /^if header :contains "subject"/);
+});
+
+test('a section the user chose stays, with the block that catches the mail first and a way out', () => {
+  const { plan, notes, after } = planRule({ scripts: [{ id: 'f', name: 'All', sieve: SHOP }], rule: tracking, message: trackingMail, section: 'Parcels' });
+  assert.equal(after.folder, 'Accounts');
+  assert.equal(plan.section.title, 'Parcels');
+  assert.match(plan.sieve, /"dispatch@example.com" \{\n  fileinto "Parcels";\n  stop;\n\}\nelsif address :is "from" "tracking@example.com"/);
+  assert.deepEqual(plan.blocked, { line: 17, rule: 'Accounts' });
+  assert.match(plan.sieve.split('\n')[16], /^if header :contains "subject"/);
+  assert.deepEqual(plan.section.displaced, [], 'the broader shop rule and the other senders lose nothing');
+  assert.deepEqual(notes, ['This message never reaches the rule here: “Accounts” (line 17) catches it first (Header subject contains “Password”).']);
+});
+
+test('long rule lists in notes stop after three names', async () => {
+  const { ruleList } = await import('../addon/lib/sieve-sections.js');
+  const rules = ['A', 'B', 'C', 'D', 'E'].map((folder, i) => ({ folder, line: i + 1 }));
+  assert.equal(ruleList(rules), '“A” (line 1), “B” (line 2), “C” (line 3) … and 2 more');
+});
+
+test('the reason without a recorded condition is the test text, whitespace collapsed', async () => {
+  const { firedReason } = await import('../addon/lib/sieve-rules.js');
+  assert.equal(firedReason({ test: 'else', hit: null }), 'else');
+  assert.equal(firedReason({ test: 'header :is\n   "subject" "x"', hit: null }), 'header :is "subject" "x"');
+});
+
+test('a sender given as a variable may be anyone', async () => {
+  const { relationTo } = await import('../addon/lib/sieve-sections.js');
+  const { parseSieve } = await import('../addon/lib/sieve-ast.js');
+  const test = parseSieve('if address :is "from" "${sender}" { keep; }').commands[0].test;
+  assert.notEqual(relationTo(tracking, test), 'disjoint');
+});
+
+test('a heading over require and the spam guard stays above them when a rule goes before the first block', () => {
+  const sieve = withExt(`if header :contains "subject" "Password" {\n  fileinto "Accounts";\n  stop;\n}`).replace(/^/, '# My filters\n');
+  const { plan, errors } = planRule({ scripts: [{ id: 'f', name: 'All', sieve }], rule: tracking, message: trackingMail });
+  assert.deepEqual(errors, []);
+  assert.match(plan.sieve, /^# My filters\nrequire/);
+  assert.ok(plan.sieve.indexOf('tracking@example.com') > plan.sieve.indexOf('spamtest'), 'below the spam guard');
+});
+
+test('the automatic choice offers no button when it cannot place the rule before the block', () => {
+  const sieve = withExt(`if address :is "from" "dad@example.com" {\n  fileinto "People";\n  stop;\n}\nelsif header :contains "subject" "Password" {\n  fileinto "Accounts";\n  stop;\n}`);
+  const { plan } = planRule({ scripts: [{ id: 'f', name: 'All', sieve }], rule: tracking, message: trackingMail });
+  assert.equal(plan.blocked, undefined);
+});
+
+test('a catch-all note goes away when the rule ends up before a block that catches the mail', () => {
+  const sieve = withExt(`if header :contains "subject" "Password" {\n  fileinto "Accounts";\n  stop;\n}\n\nif exists "list-unsubscribe" {\n  fileinto "Newsletter";\n}`);
+  const { notes, after } = planRule({ scripts: [{ id: 'f', name: 'All', sieve }], rule: tracking, message: trackingMail });
+  assert.equal(after.folder, 'Parcels');
+  assert.ok(!notes.some((n) => n.includes('catch-all')), notes.join(' | '));
 });

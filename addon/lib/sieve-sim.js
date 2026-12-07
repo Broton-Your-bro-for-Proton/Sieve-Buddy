@@ -143,6 +143,7 @@ export function simulate(scripts, message, options = {}) {
       if (c.name === 'if' || c.name === 'elsif' || c.name === 'else') {
         if (c.name === 'if') chainMatched = false;
         if (chainMatched) continue;
+        ctx.hit = null;
         const ok = c.name === 'else' || evalTest(c.test, ctx);
         if (ok) {
           chainMatched = true;
@@ -151,6 +152,7 @@ export function simulate(scripts, message, options = {}) {
             scriptId: ctx.script.id,
             line: lineOf(ctx.text, c.start),
             test: c.test ? ctx.text.slice(c.test.start, c.test.end) : 'else',
+            hit: ctx.hit,
           });
           runCommands(c.block.commands, ctx);
         }
@@ -268,14 +270,26 @@ export function simulate(scripts, message, options = {}) {
         return true;
       case 'false':
         return false;
-      case 'not':
-        return !evalTest(test.tests[0], ctx);
+      case 'not': {
+        // a negated test that matched is no reason for the rule to fire
+        const saved = ctx.hit;
+        const ok = !evalTest(test.tests[0], ctx);
+        ctx.hit = saved;
+        return ok;
+      }
       case 'anyof':
-        return test.tests.some((x) => evalTest(x, ctx));
-      case 'allof':
-        return test.tests.every((x) => evalTest(x, ctx));
-      case 'exists':
-        return strs(pos[0]).every((h) => (message.headers[h.toLowerCase()] ?? []).length > 0);
+      case 'allof': {
+        // a part of a group that failed as a whole is no reason either
+        const saved = ctx.hit;
+        const ok = test.name === 'anyof' ? test.tests.some((x) => evalTest(x, ctx)) : test.tests.every((x) => evalTest(x, ctx));
+        if (!ok) ctx.hit = saved;
+        return ok;
+      }
+      case 'exists': {
+        const ok = strs(pos[0]).every((h) => (message.headers[h.toLowerCase()] ?? []).length > 0);
+        if (ok && !ctx.hit) ctx.hit = { kind: 'exists', header: strs(pos[0]).join(', ') };
+        return ok;
+      }
       case 'size': {
         const limit = parseSize(pos[0]?.value ?? '0');
         const size = message.size ?? 0;
@@ -284,17 +298,17 @@ export function simulate(scripts, message, options = {}) {
       case 'header': {
         const values = strs(pos[0]).flatMap((h) => (message.headers[h.toLowerCase()] ?? []).map(decodeEncodedWords));
         if (tags[':list'] !== undefined) return listTest(values.flatMap(parseAddresses), strs(pos[1]));
-        return compare(values, keys(), tags, ctx);
+        return hit(compare(values, keys(), tags, ctx), ctx, { kind: 'header', header: strs(pos[0]).join(', '), tags });
       }
       case 'address': {
         const part = tags[':domain'] !== undefined ? 'domain' : tags[':localpart'] !== undefined ? 'localpart' : 'all';
         const values = strs(pos[0]).flatMap((h) => (message.headers[h.toLowerCase()] ?? []).flatMap(parseAddresses)).map((a) => addressPart(a, part));
-        return compare(values, keys(), tags, ctx);
+        return hit(compare(values, keys(), tags, ctx), ctx, { kind: 'address', header: strs(pos[0]).join(', '), part, tags });
       }
       case 'envelope': {
         const part = tags[':domain'] !== undefined ? 'domain' : tags[':localpart'] !== undefined ? 'localpart' : 'all';
         const values = strs(pos[0]).map((p) => envelope(p.toLowerCase())).filter(Boolean).map((a) => addressPart(a, part));
-        return compare(values, keys(), tags, ctx);
+        return hit(compare(values, keys(), tags, ctx), ctx, { kind: 'address', header: `envelope ${strs(pos[0]).join(', ')}`, part, tags });
       }
       case 'string':
         return compare(strs(pos[0]).map((s) => expand(s, ctx)), keys(), tags, ctx);
@@ -344,6 +358,16 @@ export function simulate(scripts, message, options = {}) {
     return null;
   }
 
+  /** Records which condition matched (shown as the reason a rule fired). */
+  function hit(ok, ctx, { kind, header, part = 'all', tags }) {
+    // :count and :value compare numbers, not a key in the header: the test text says it better
+    if (ok && !ctx.hit && tags[':count'] === undefined && tags[':value'] === undefined) {
+      const match = ['is', 'contains', 'matches', 'regex'].find((m) => tags[`:${m}`] !== undefined) ?? 'is';
+      ctx.hit = { kind, header, part, match, value: ctx.key };
+    }
+    return ok;
+  }
+
   function compare(values, keys, tags, ctx) {
     const named = tags[':comparator'] ?? 'i;ascii-casemap';
     // RFC 4790: i;ascii-casemap folds only A-Z ("Ü" and "ü" differ); Proton's own folding is not documented
@@ -353,6 +377,7 @@ export function simulate(scripts, message, options = {}) {
     }
     for (const v of values) {
       for (const k of keys) {
+        ctx.key = k;
         if (tags[':value'] !== undefined) {
           if (relational(v, k, tags[':value'], comparator)) return true;
         } else if (tags[':matches'] !== undefined) {

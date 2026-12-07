@@ -60,3 +60,19 @@ test('changedActions: only the new part, never a move the old rules already made
   const a = changedActions(before, after);
   assert.deepEqual([a.move, a.trash, a.read], [null, false, true]);
 });
+
+test('a fired rule records the value that matched, not a negated one', () => {
+  const sim = (sieve) => simulate([{ id: '1', name: 'f', sieve, enabled: true }], { headers: { from: ['a@example.com'], subject: ['Your password'] } }, { semantics: 'proton' });
+  // the negated test matched its value but did not fire the rule; the second branch did
+  const r = sim('require "fileinto"; if anyof(not header :contains "subject" "Password", header :contains "subject" ["Login", "Your"]) { fileinto "A"; }');
+  assert.deepEqual(r.fired[0].hit, { kind: 'header', header: 'subject', part: 'all', match: 'contains', value: 'Your' });
+  assert.equal(sim('if not header :contains "subject" "Order" { keep; }').fired[0].hit, null);
+});
+
+test('the recorded reason ignores failed groups and number comparisons', () => {
+  const sim = (sieve, headers = { from: ['a@example.com'], subject: ['Your password'], received: ['x'] }) => simulate([{ id: '1', name: 'f', sieve, enabled: true }], { headers }, { semantics: 'proton' });
+  const group = sim('if anyof(allof(header :contains "subject" "Your", header :contains "subject" "Order"), header :contains "subject" "password") { keep; }');
+  assert.equal(group.fired[0].hit.value, 'password', 'not the part of the failed allof');
+  const count = sim('require "relational"; if header :contains "subject" "zzz" { keep; } elsif header :count "ge" :comparator "i;ascii-numeric" "received" "0" { keep; }');
+  assert.equal(count.fired[0].hit, null);
+});

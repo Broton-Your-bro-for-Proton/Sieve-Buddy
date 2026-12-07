@@ -172,14 +172,24 @@ export function ruleToSieve({ conditions, combine = 'anyof', actions }) {
   return `if ${test} {\n${actionsToSieve(actions)}\n}`;
 }
 
+/** One condition in words, e.g. Header subject contains “Invoice”. */
+export function describeCondition(c) {
+  if (c.kind === 'exists') return t('Header “{header}” present', { header: c.header });
+  const part = c.kind === 'address' ? { domain: t('Domain'), localpart: t('Name before @'), all: t('Address') }[c.part ?? 'all'] : t('Header');
+  // a regex reads like a pattern match; the value shows the expression
+  const match = { is: t('is'), contains: t('contains'), matches: t('matches'), regex: t('matches') }[c.match ?? 'is'];
+  return t('{part} {header} {match} “{value}”', { part, header: c.header, match, value: c.value });
+}
+
+/** Why a simulated rule fired: the condition that matched, else its test, shortened. */
+export function firedReason(fired) {
+  if (fired.hit && (fired.hit.kind === 'exists' || fired.hit.value !== undefined)) return describeCondition(fired.hit);
+  const test = fired.test.replace(/\s+/g, ' ');
+  return test.length > 60 ? `${test.slice(0, 59)}…` : test;
+}
+
 export function describeRule({ conditions, actions }) {
-  const what = conditions
-    .map((c) => {
-      if (c.kind === 'exists') return t('Header “{header}” present', { header: c.header });
-      const part = c.kind === 'address' ? { domain: t('Domain'), localpart: t('Name before @'), all: t('Address') }[c.part ?? 'all'] : t('Header');
-      return t('{part} {header} {match} “{value}”', { part, header: c.header, match: { is: t('is'), contains: t('contains'), matches: t('matches') }[c.match ?? 'is'], value: c.value });
-    })
-    .join(t(' or '));
+  const what = conditions.map(describeCondition).join(t(' or '));
   const a = normaliseActions(actions);
   const todo = [
     a.fileinto && t('to “{folder}”', { folder: a.fileinto }),
@@ -407,7 +417,8 @@ export function mergeRuleIntoScript(script, rule, options = {}) {
  * Inserts the rule as a new block right before the top-level command that starts on `line`
  * (used when an earlier block would otherwise catch the mail first, e.g. with `stop`).
  */
-export function insertRuleBefore(sieve, line, rule, { stop = false } = {}) {
+/** `at`: an offset above the block (its heading) to insert at instead. */
+export function insertRuleBefore(sieve, line, rule, { stop = false, at = null } = {}) {
   const ast = parseSieve(sieve);
   const command = ast.commands.find((c) => lineOf(sieve, c.start) === line);
   if (!command) throw new Error(t('No block starts at line {line}', { line }));
@@ -416,7 +427,8 @@ export function insertRuleBefore(sieve, line, rule, { stop = false } = {}) {
   const indent = indentOf(sieve, command.start);
   const placed = stop ? { ...rule, actions: { ...rule.actions, stop: true } } : rule;
   const block = ruleToSieve(placed).replace(/\n/g, `\n${indent}`);
-  return sameLineEndings(sieve, fixRequire(`${sieve.slice(0, command.start)}${block}\n\n${indent}${sieve.slice(command.start)}`));
+  const start = at ?? command.start;
+  return sameLineEndings(sieve, fixRequire(`${sieve.slice(0, start)}${block}\n\n${at === null ? indent : ''}${sieve.slice(start)}`));
 }
 
 /** Whether a simulation result shows the rule's actions took effect. */

@@ -4,7 +4,7 @@
 
 import { englishOf, otherLanguage, t } from './i18n.js';
 import { lineOf, parseSieve } from './sieve-ast.js';
-import { describeActions, sameEffect } from './sieve-rules.js';
+import { describeActions, describeTest, sameEffect } from './sieve-rules.js';
 
 const GUARD_TEXT = 'vnd.proton.spam-threshold';
 const GUARD_COMMENT = 'Do not run this script on spam messages';
@@ -180,30 +180,91 @@ export function sectionInsertPoint(section) {
 }
 
 /**
- * Later rules that lose messages to a rule placed in this section as an elsif: it skips the rest of its chain.
- * Every link with an action counts, unless it does exactly what the new rule does. (A stop the planner adds on
- * its own is deliberate and already explained in its note.)
- * @returns {Array<{folder: string|null, line: number}>}
+ * The senders a test pins down exactly (From address or domain, :is), as a superset of the mails it matches;
+ * null when it can match mail from anyone.
+ */
+function sendersOf(descs) {
+  for (const d of descs) {
+    // a ${variable} key stands for any sender
+    if (d?.kind === 'address' && d.match === 'is' && d.headers.length === 1 && d.headers[0] === 'from' && ['all', 'domain'].includes(d.part) && !d.keys.some((k) => k.includes('${'))) {
+      return d.keys.map((k) => ({ part: d.part, value: k.toLowerCase() }));
+    }
+  }
+  return null;
+}
+
+const asDesc = (c) => c.kind === 'address' && { kind: 'address', match: c.match ?? 'is', part: c.part ?? 'all', headers: [c.header.toLowerCase()], keys: [c.value] };
+
+/** Senders of the new rule: every OR condition must name them, one AND condition is enough. */
+function ruleSenders(rule) {
+  // a snippet without conditions can match anything
+  if (!rule.conditions?.length) return null;
+  const descs = rule.conditions.map(asDesc);
+  if (rule.combine === 'allof') return sendersOf(descs);
+  const all = descs.map((d) => sendersOf([d]));
+  return all.every(Boolean) ? all.flat() : null;
+}
+
+/** Senders of an existing test: every anyof branch must name them, one allof part is enough. */
+function testSenders(test) {
+  if (test.name === 'anyof') {
+    const all = test.tests.map(testSenders);
+    return all.every(Boolean) ? all.flat() : null;
+  }
+  if (test.name === 'allof') return sendersOf(test.tests.map(describeTest));
+  return sendersOf([describeTest(test)]);
+}
+
+const domainOf = (s) => (s.part === 'domain' ? s.value : s.value.split('@').pop());
+const contains = (outer, inner) => (outer.part === 'domain' ? domainOf(inner) === outer.value : inner.part === 'all' && inner.value === outer.value);
+
+/**
+ * How a rule relates to a later one for the same mails: 'disjoint' (different senders), 'narrower' (it names
+ * its senders and the later rule is broader: a deliberate exception for exactly those senders), 'overlap' (it
+ * takes mail the later rule had) or 'possible' (a rule for any sender, only real mails tell).
+ */
+export function relationTo(rule, test) {
+  const mine = ruleSenders(rule);
+  if (!mine) return 'possible';
+  const theirs = test && testSenders(test);
+  if (!theirs) return 'narrower';
+  if (!mine.some((m) => theirs.some((o) => contains(o, m) || contains(m, o)))) return 'disjoint';
+  const narrower = mine.every((m) => theirs.some((o) => contains(o, m) && !contains(m, o)));
+  return narrower ? 'narrower' : 'overlap';
+}
+
+/**
+ * Later rules that may lose messages to a rule placed in this section as an elsif: it skips the rest of its
+ * chain. Links that do exactly what the new rule does, other senders and broader rules for the senders the
+ * new rule names do not count. kind 'overlap' is certain, 'possible' depends on the mails. (A stop the planner adds on its
+ * own is deliberate and already explained in its note.)
+ * @returns {Array<{folder: string|null, line: number, kind: 'overlap'|'possible'}>}
  */
 export function displacedBy(section, rule) {
   return (section.later ?? [])
     .filter((l) => l.chain)
-    .map((l) => ({ ...l, actions: l.command.block && describeActions(l.command.block) }))
+    .map((l) => ({ ...l, actions: l.command.block && describeActions(l.command.block), kind: relationTo(rule, l.command.test) }))
+    .filter((l) => l.kind === 'overlap' || l.kind === 'possible')
     .filter((l) => !l.actions || !sameEffect(rule.actions ?? {}, l.actions) || !sameEffect(l.actions, rule.actions ?? {}))
-    .map((l) => ({ folder: l.actions?.fileinto ?? null, line: l.line }));
+    .map((l) => ({ folder: l.actions?.fileinto ?? null, line: l.line, kind: l.kind }));
+}
+
+/** Rule labels for a note: at most three, then how many more. */
+export function ruleList(rules) {
+  const names = rules.map((r) => (r.folder ? t('“{s}” (line {line})', { s: r.folder, line: r.line }) : t('the rule in line {line}', { line: r.line })));
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')} ${t('… and {count} more', { count: names.length - 3 })}` : names.join(', ');
 }
 
 /** The note for a section choice that skipped a section or takes messages from later rules, or null. */
 export function sectionNote({ skipped, section, displaced }) {
-  const list = (rules) => rules.map((r) => (r.folder ? t('“{s}” (line {line})', { s: r.folder, line: r.line }) : t('the rule in line {line}', { line: r.line }))).join(', ');
   if (skipped) {
     return t('Not in section “{title}”: there it would come before {rules}, and messages matching both would no longer reach them. Choose the section under “Where to add it?” to put it there anyway.', {
       title: skipped.title,
-      rules: list(skipped.displaced),
+      rules: ruleList(skipped.displaced),
     });
   }
   if (section && displaced?.length) {
-    return t('In section “{title}” it comes before {rules}: messages matching both go to the new rule from now on.', { title: section.title, rules: list(displaced) });
+    return t('In section “{title}” it comes before {rules}: messages matching both go to the new rule from now on.', { title: section.title, rules: ruleList(displaced) });
   }
   return null;
 }
@@ -263,7 +324,8 @@ export function resolveSection(text, choice, rule, hints) {
   const section = auto ? chooseSection(sections, rule, hints) : (sections.find((s) => s.title === choice || s.index === choice) ?? chooseSection(sections, rule, hints));
   if (!section) return { section: null, at: null };
   const displaced = displacedBy(section, rule);
-  // the automatic choice never takes messages away from other rules; an explicit one may, with a warning
+  // the automatic choice never takes messages away from other rules (a rule for named senders has priority for
+  // exactly those senders, see relationTo); an explicit choice may, with a warning
   if (auto && displaced.length) return { section: null, at: null, skipped: { title: section.title, displaced } };
   return { section, at: sectionInsertPoint(section), displaced };
 }
