@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { fixRequire, lintSieve } from './sieve-analyzer.js';
 import { lineOf, parseSieve } from './sieve-ast.js';
 import { PROTON_DIALECT, newScript } from './sieve-dialect.js';
-import { insertRuleBefore, mergeRuleIntoScript, proposeRule, ruleReached, ruleToSieve } from './sieve-rules.js';
+import { describeActions, firedReason, insertRuleBefore, mergeRuleIntoScript, proposeRule, ruleReached, ruleToSieve } from './sieve-rules.js';
 import { simulate } from './sieve-sim.js';
 import { catchAllPoint, findSections, resolveSection, sectionNote } from './sieve-sections.js';
 
@@ -114,8 +114,6 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
   }
 
   const notes = [];
-  const note = sectionNote({ skipped: plan.skipped, section: plan.section, displaced: plan.section?.displaced });
-  if (note) notes.push(note);
   if (plan.catchAll) {
     notes.push(
       plan.catchAll.stop
@@ -132,7 +130,10 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
     };
     after = run(plan);
     if (!ruleReached(after, rule.actions)) {
-      const fix = stopInPlace(plan, rule, after, run, (r) => planForScript(scripts.find((s) => s.id === plan.targetId), r, section, hints, true)) ?? placeBeforeBlocker(plan, rule, after, run);
+      // only the automatic choice may move the rule elsewhere; a section the user picked stays, with the reason
+      const fix =
+        stopInPlace(plan, rule, after, run, (r) => planForScript(scripts.find((s) => s.id === plan.targetId), r, section, hints, true)) ??
+        (section === 'auto' ? placeBeforeBlocker(plan, rule, after, run) : null);
       if (fix) {
         plan = fix.plan;
         after = fix.after;
@@ -141,18 +142,43 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
         // the rule's own new block fires too; name a block that already existed
         const base = plan.before || plan.sieve;
         const blocker = after.fired.find((f) => !f.test.includes(GUARD) && (f.scriptId !== (plan.targetId ?? 'new') || lineInBase(plan.sieve, base, f.line)));
-        notes.push(
-          blocker
-            ? t('The rule does not apply to this message: filter “{name}” (line {line}) catches it first. Add it there or change the filter order.', { name: blocker.script, line: blocker.line })
-            : t('The rule does not apply to this message – check the conditions.'),
-        );
+        const own = blocker && blocker.scriptId === plan.targetId && lineInBase(plan.sieve, base, blocker.line);
+        if (own) {
+          const rule = ruleName(base, own, blocker);
+          plan = { ...plan, blocked: { line: own, rule } };
+          notes.push(t('This message never reaches the rule here: “{rule}” (line {line}) catches it first ({reason}).', { rule, line: blocker.line, reason: firedReason(blocker) }));
+        } else {
+          notes.push(
+            blocker
+              ? t('The rule does not apply to this message: filter “{name}” (line {line}) catches it first. Add it there or change the filter order.', { name: blocker.script, line: blocker.line })
+              : t('The rule does not apply to this message – check the conditions.'),
+          );
+        }
       }
     }
   }
+  // lines of the rules a section note names, in the text the user sees
+  const shown = (list) => list?.map((d) => ({ ...d, line: lineInBase(plan.before || plan.sieve, plan.sieve, d.line) ?? d.line }));
+  if (plan.section?.displaced) plan.section = { ...plan.section, displaced: shown(plan.section.displaced) };
+  if (plan.skipped) plan.skipped = { ...plan.skipped, displaced: shown(plan.skipped.displaced) };
+  const note = sectionNote({ skipped: plan.skipped, section: plan.section, displaced: plan.section?.displaced });
+  if (note) notes.unshift(note);
 
   const conflicts = rule.conditions.length === 1 ? proposeRule(scripts, rule).conflicts : [];
   const errors = lintSieve(plan.sieve, { dialect }).filter((i) => i.severity === 'error');
   return { plan, after, notes, conflicts, errors };
+}
+
+/** What to call the block on `line` of `text` in a note: its folder, else why it fired. */
+function ruleName(text, line, fired) {
+  try {
+    const command = parseSieve(text).commands.find((c) => lineOf(text, c.start) === line);
+    const folder = command?.block && describeActions(command.block)?.fileinto;
+    if (folder) return folder;
+  } catch {
+    // falls back to the reason below
+  }
+  return firedReason(fired);
 }
 
 /**
@@ -191,7 +217,11 @@ function stopInPlace(plan, rule, after, run, replan) {
   const ownLine = candidate.steps.find((s) => s.kind === 'new-block')?.line ?? 0;
   const later = after.fired.find((f) => f.scriptId === plan.targetId && !f.test.includes(GUARD) && lineInBase(plan.sieve, base, f.line) && lineInBase(plan.sieve, candidate.sieve, f.line) > ownLine);
   const note = later
-    ? t('Ended with “stop” – otherwise the block “{test}” further down would move the message elsewhere afterward.', { test: later.test })
+    ? t('Ended with “stop”: “{rule}” (line {line}) would otherwise move this message afterward ({reason}).', {
+        rule: ruleName(base, lineInBase(plan.sieve, base, later.line), later),
+        line: lineInBase(plan.sieve, candidate.sieve, later.line) ?? later.line,
+        reason: firedReason(later),
+      })
     : t('Ended with “stop” – otherwise a later block would move the message elsewhere afterward.');
   return { plan: candidate, after: result, note };
 }
@@ -208,16 +238,21 @@ function placeBeforeBlocker(plan, rule, after, run) {
     .filter((f) => f.scriptId === scriptId && !f.test.includes(GUARD))
     .map((f) => ({ ...f, line: lineInBase(plan.sieve, base, f.line) }))
     .filter((f) => f.line);
+  const sections = findSections(base);
   for (const blocker of blockers) {
+    // the first rule of a section: the new block goes above its heading, not under it
+    const heading = sections.find((s) => s.rules[0]?.line === blocker.line);
     for (const stop of [false, true]) {
       try {
-        const sieve = insertRuleBefore(base, blocker.line, rule, { stop });
-        const candidate = { ...plan, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: blocker.line })) };
+        const sieve = insertRuleBefore(base, blocker.line, rule, { stop, at: heading?.start });
+        const candidate = { ...plan, section: null, skipped: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: heading?.line ?? blocker.line })) };
         const result = run(candidate);
         if (ruleReached(result, rule.actions)) {
+          // lines in notes refer to the text the user sees, after the insertion
+          const values = { rule: ruleName(base, blocker.line, blocker), line: lineInBase(base, sieve, blocker.line) ?? blocker.line, reason: firedReason(blocker) };
           const note = stop
-            ? t('Inserted as a new block before line {line} and ended with “stop” – otherwise the block there would move the message elsewhere.', { line: blocker.line })
-            : t('Inserted as a new block before line {line} – otherwise the block there would have caught the message first.', { line: blocker.line });
+            ? t('Placed before “{rule}” (line {line}) and ended with “stop”: that rule would otherwise move this message ({reason}).', values)
+            : t('Placed before “{rule}” (line {line}): that rule would otherwise catch this message first ({reason}).', values);
           return { plan: candidate, after: result, note };
         }
       } catch {

@@ -4,7 +4,7 @@
 import { t } from '../lib/i18n.js';
 import { messageFromThunderbird, parseHeaderBlock, senderName, suggestConditions, decodeEncodedWords } from '../lib/mail.js';
 import { planRule } from '../lib/rule-planner.js';
-import { describeRule } from '../lib/sieve-rules.js';
+import { describeRule, firedReason } from '../lib/sieve-rules.js';
 import { findSections, prefersStop } from '../lib/sieve-sections.js';
 import { simulate } from '../lib/sieve-sim.js';
 import { accountHasAddress, changedActions, findFolder, isSpecial, mailActions } from '../lib/mail-actions.js';
@@ -245,6 +245,12 @@ function currentRule() {
 // ---------- planning ----------
 
 let updateTimer;
+/** The automatic choice puts the rule before the block that catches the open message first. */
+function placeAutomatically() {
+  $('section').value = 'auto';
+  update();
+}
+
 function update() {
   clearTimeout(updateTimer);
   updateTimer = setTimeout(render, 120);
@@ -305,11 +311,14 @@ function render() {
       ),
     ),
     ...notes.map((n) => el('div', { class: 'warn' }, `↪ ${n}`)),
+    plan.blocked
+      ? el('div', { class: 'check-moves' }, el('button', { type: 'button', class: 'ghost', onclick: placeAutomatically }, t('Place it before “{rule}”', { rule: plan.blocked.rule })))
+      : '',
     displacedFolders(plan).length
       ? el(
           'div',
           { class: 'check-moves' },
-          el('button', { type: 'button', class: 'ghost', onclick: (e) => busy(e.currentTarget, () => checkMoves(plan)) }, t('Check with the messages in {folders}', { folders: displacedFolders(plan).join(', ') })),
+          el('button', { type: 'button', class: 'ghost', title: displacedFolders(plan).join('\n'), onclick: (e) => busy(e.currentTarget, () => checkMoves(plan)) }, t('Check with real messages')),
           el('div', { id: 'moves', class: 'small' }),
         )
       : '',
@@ -661,8 +670,8 @@ initSplitter();
         .map((f) =>
           el(
             'div',
-            { class: 'muted small jump', title: t('Open this rule in the manager'), onclick: () => busy(null, () => openInManager({ filterId: f.scriptId, line: f.line })) },
-            t('↳ Filter “{script}”, line {line}: {test}', { script: f.script, line: f.line, test: f.test }),
+            { class: 'muted small jump', title: `${t('Open this rule in the manager')}\n\n${f.test}`, onclick: () => busy(null, () => openInManager({ filterId: f.scriptId, line: f.line })) },
+            t('↳ Filter “{script}”, line {line}: {test}', { script: f.script, line: f.line, test: firedReason(f) }),
           ),
         ),
     );
