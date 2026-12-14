@@ -192,7 +192,7 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
   notes.unshift(...[generated, own && t('No existing filter fits this rule, so it gets a filter of its own.'), note, near, catchAll].filter(Boolean));
   // another rule files the message too: a second copy, easy to miss (a :copy is one on purpose)
   const others = rule.actions.fileinto && after && ruleReached(after, rule.actions) ? (after.copies ?? []).filter((c) => !c.copy && c.folder !== rule.actions.fileinto).map((c) => c.folder) : [];
-  if (others.length) notes.push(t('Another rule also files this message into {folders}: it will be in more than one folder.', { folders: others.map((f) => `“${f}”`).join(', ') }));
+  if (others.length) notes.push(t('Another rule also files this message into {folders}: it will be in more than one folder.', { folders: others.map((f) => t('“{s}”', { s: f })).join(', ') }));
 
   const conflicts = rule.conditions.length === 1 ? proposeRule(scripts, rule).conflicts : [];
   // only errors the change brings in: an existing script may already use what this server lacks
