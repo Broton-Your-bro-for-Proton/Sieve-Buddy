@@ -47,12 +47,23 @@ test('decorated comment headings become sections; plain comments and the spam gu
   );
 });
 
-test('without decorated headings, plain top-level comments are the sections', () => {
-  const text = withExt(`# Shops\nif address :domain :is "from" "a.de" {\n    fileinto "A";\n}\n\n# Lists\nif exists "list-id" {\n    fileinto "Lists";\n}`);
+test('without decorated headings, plain top-level comments over groups of rules are the sections', () => {
+  const text = withExt(`# Shops\nif address :domain :is "from" "a.de" {\n    fileinto "A";\n}\nif address :domain :is "from" "b.de" {\n    fileinto "B";\n}\n\n# Lists\nif exists "list-id" {\n    fileinto "Lists";\n}\nif exists "list-unsubscribe" {\n    fileinto "Lists";\n}`);
   assert.deepEqual(
     findSections(text).map((s) => s.title),
     ['Shops', 'Lists'],
   );
+});
+
+test('one comment per rule names the rule, in the rule window and in the manager alike, also with CRLF', () => {
+  const lf = withExt(`# Amazon\nif address :domain :is "from" "a.de" {\n    fileinto "A";\n}\n\n# Lists\nif exists "list-id" {\n    fileinto "Lists";\n}\n\n# Spam\nif header :contains "x-spam" "yes" {\n    fileinto "Junk";\n}\nif header :contains "x-spam-flag" "yes" {\n    fileinto "Junk";\n}`);
+  for (const text of [lf, lf.replace(/\n/g, '\r\n')]) {
+    assert.deepEqual(findSections(text), []);
+    const units = ruleUnits(text);
+    assert.deepEqual(units.filter((u) => u.type === 'heading'), []);
+    const amazon = units.find((u) => text.slice(u.start, u.end).includes('a.de'));
+    assert.match(text.slice(amazon.start, amazon.end), /^# Amazon\r?\nif/);
+  }
 });
 
 test('a new block goes to the end of the section with the same target folder', () => {
@@ -233,19 +244,19 @@ test('a value that would join a list overridden later becomes its own stop block
   assert.match(plan.sieve, /"example\.com" \{\n    fileinto "Einkäufe";\n    stop;\n\}\n\n### Newsletter ###/);
 });
 
-const CHAIN = withExt(`# Accounts
+const CHAIN = withExt(`### Accounts ###
 if header :contains "subject" "Login" {
   fileinto "Accounts";
   stop;
 }
 
-# Newsletter
+### Newsletter ###
 elsif address :is "from" "news@example.com" {
   fileinto "Newsletter";
   stop;
 }
 
-# Categories
+### Categories ###
 elsif address :matches "to" "shop.*@example.org" {
   fileinto "Shops";
   stop;
@@ -265,7 +276,7 @@ test('the automatic choice skips a section inside a chain that would take messag
 
 test('an explicitly chosen section inside a chain gets an elsif and a warning', () => {
   const { plan, notes } = planRule({ scripts: [{ id: 'f', name: 'All', sieve: CHAIN }], rule: unsubscribe, section: 'Newsletter' });
-  assert.match(plan.sieve, /"news@example\.com" \{\n  fileinto "Newsletter";\n  stop;\n\}\nelsif exists "list-unsubscribe" \{\n    fileinto "Newsletter";\n\}\n\n# Categories\nelsif/);
+  assert.match(plan.sieve, /"news@example\.com" \{\n  fileinto "Newsletter";\n  stop;\n\}\nelsif exists "list-unsubscribe" \{\n    fileinto "Newsletter";\n\}\n\n### Categories ###\nelsif/);
   // the line in the text shown with the new elsif, not in the original
   assert.deepEqual(plan.section.displaced, [{ folder: 'Shops', line: 26, kind: 'possible' }]);
   assert.match(notes[0], /“Shops”/);
@@ -278,11 +289,11 @@ test('a snippet with more than one block never goes into a chain', async () => {
   assert.equal(at.elsif, true);
   const { sieve } = insertBlock(CHAIN, 'if true { keep; }\nif false { keep; }', at);
   assert.match(sieve, /"Shops";\n  stop;\n\}\n\nif true \{ keep; \}\nif false \{ keep; \}\n$/);
-  assert.match(insertBlock(CHAIN, 'if true { keep; }', at).sieve, /\n\}\nelsif true \{ keep; \}\n\n# Categories/);
+  assert.match(insertBlock(CHAIN, 'if true { keep; }', at).sieve, /\n\}\nelsif true \{ keep; \}\n\n### Categories ###/);
 });
 
 test('a later chain link without fileinto counts as displaced too', () => {
-  const text = withExt('# Shops\nif header :contains "from" "amazon" {\n    fileinto "Shops";\n}\n# Junk\nelsif header :contains "from" "x" {\n    discard;\n}');
+  const text = withExt('### Shops ###\nif header :contains "from" "amazon" {\n    fileinto "Shops";\n}\n### Junk ###\nelsif header :contains "from" "x" {\n    discard;\n}');
   const rule = { conditions: [{ kind: 'header', header: 'subject', match: 'contains', value: 'Order' }], actions: { fileinto: 'Shops', seen: true } };
   const { plan, notes } = planRule({ scripts: [{ id: 'f', name: 'All', sieve: text }], rule });
   assert.equal(plan.section, null);
@@ -321,25 +332,25 @@ test('prefersStop: only when most filing rules end with stop', () => {
 });
 
 // A shipping mail whose subject also hits an account rule that sits earlier in the same chain.
-const SHOP = withExt(`# People
+const SHOP = withExt(`### People ###
 if address :is "from" "dad@example.com" {
   fileinto "People";
   stop;
 }
 
-# Accounts
+### Accounts ###
 if header :contains "subject" ["Login", "Password"] {
   fileinto "Accounts";
   stop;
 }
 
-# Parcels
+### Parcels ###
 elsif address :is "from" "dispatch@example.com" {
   fileinto "Parcels";
   stop;
 }
 
-# Shops
+### Shops ###
 elsif address :domain "from" "example.com" {
   fileinto "Shops";
   stop;
@@ -372,7 +383,7 @@ test('the automatic choice places the rule above the heading of the block that c
   const { plan, notes, after } = planRule({ scripts: [{ id: 'f', name: 'All', sieve: SHOP }], rule: tracking, message: trackingMail });
   assert.equal(after.folder, 'Parcels');
   assert.equal(plan.section, null);
-  assert.match(plan.sieve, /"tracking@example.com" \{\n {4}fileinto "Parcels";\n {4}stop;\n\}\n\n# Accounts\nif header/);
+  assert.match(plan.sieve, /"tracking@example.com" \{\n {4}fileinto "Parcels";\n {4}stop;\n\}\n\n### Accounts ###\nif header/);
   assert.equal(notes.length, 1);
   // the line in the text shown, below the new block
   assert.match(notes[0], /^Placed before “Accounts” \(line 22\): .*\(Header subject contains “Password”\)/);
