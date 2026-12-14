@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton respinge scriptul: {issues}',
   'Proton rejects the script: {list}': 'Proton respinge scriptul: {list}',
   'Proton reports {count} problem(s)': 'Proton raportează {count} problemă/probleme',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton raportează activitate neobișnuită – verifică mai întâi pe pagina oficială de autentificare Proton dacă contul este disponibil',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton raportează activitate neobișnuită și a limitat accesul la cont. Autentifică-te o dată pe pagina web de autentificare Proton, apoi încearcă din nou aici.',
   'Proton requires a captcha.': 'Proton cere un captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton cere verificare prin {method}. Autentifică-te o dată pe pagina web de autentificare Proton și încearcă din nou.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton cere verificare printr-o metodă necunoscută. Autentifică-te o dată pe pagina web de autentificare Proton și încearcă din nou.',

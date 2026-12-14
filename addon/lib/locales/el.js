@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Το Proton απορρίπτει το σενάριο: {issues}',
   'Proton rejects the script: {list}': 'Το Proton απορρίπτει το σενάριο: {list}',
   'Proton reports {count} problem(s)': 'Το Proton αναφέρει {count} πρόβλημα/τα',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Το Proton αναφέρει ασυνήθιστη δραστηριότητα: ελέγξτε πρώτα στην επίσημη σύνδεση του Proton αν ο λογαριασμός είναι διαθέσιμος',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Το Proton αναφέρει ασυνήθιστη δραστηριότητα και έχει περιορίσει την πρόσβαση στον λογαριασμό. Συνδεθείτε μία φορά στη διαδικτυακή σύνδεση του Proton και στη συνέχεια δοκιμάστε ξανά εδώ.',
   'Proton requires a captcha.': 'Το Proton απαιτεί captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Το Proton απαιτεί επαλήθευση μέσω {method}. Συνδεθείτε μία φορά στη διαδικτυακή σύνδεση του Proton και δοκιμάστε ξανά.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Το Proton απαιτεί επαλήθευση με άγνωστη μέθοδο. Συνδεθείτε μία φορά στη διαδικτυακή σύνδεση του Proton και δοκιμάστε ξανά.',

@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton უარყოფს სკრიპტს: {issues}',
   'Proton rejects the script: {list}': 'Proton უარყოფს სკრიპტს: {list}',
   'Proton reports {count} problem(s)': 'Proton იუწყება {count} პრობლემას',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton იუწყება უჩვეულო აქტივობას – ჯერ Proton-ის ოფიციალურ შესვლაში შეამოწმეთ, ხელმისაწვდომია თუ არა ანგარიში',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton იუწყება უჩვეულო აქტივობის შესახებ და შეზღუდა ანგარიშზე წვდომა. გთხოვთ, ერთხელ შედით Proton-ის ვებ შესვლაში, შემდეგ კი აქ სცადეთ ხელახლა.',
   'Proton requires a captcha.': 'Proton-ს captcha სჭირდება.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton-ს გადამოწმება სჭირდება {method}-ით. გთხოვთ, ერთხელ შედით Proton-ის ვებ შესვლაში და სცადეთ ხელახლა.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton-ს გადამოწმება სჭირდება უცნობი მეთოდით. გთხოვთ, ერთხელ შედით Proton-ის ვებ შესვლაში და სცადეთ ხელახლა.',

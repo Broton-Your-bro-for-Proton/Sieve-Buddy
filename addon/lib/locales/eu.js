@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Protonek scripta baztertzen du: {issues}',
   'Proton rejects the script: {list}': 'Protonek scripta baztertzen du: {list}',
   'Proton reports {count} problem(s)': 'Protonek {count} arazo jakinarazten ditu',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Protonek ezohiko jarduera jakinarazten du: egiaztatu lehenik Proton-en saio-hasiera ofizialean kontua eskuragarri dagoen',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Protonek ohiz kanpoko jarduera jakinarazi du eta kontuaren sarbidea mugatu du. Hasi saioa behin Proton-en web saio-hasieran eta saiatu berriro hemen.',
   'Proton requires a captcha.': 'Protonek captcha bat eskatzen du.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Protonek {method} bidezko egiaztapena eskatzen du. Hasi saioa behin Proton-en web saio-hasieran eta saiatu berriro.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Protonek metodo ezezagun baten bidezko egiaztapena eskatzen du. Hasi saioa behin Proton-en web saio-hasieran eta saiatu berriro.',

@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton ја одбива скриптата: {issues}',
   'Proton rejects the script: {list}': 'Proton ја одбива скриптата: {list}',
   'Proton reports {count} problem(s)': 'Proton пријавува {count} проблем(и)',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton пријавува необична активност – прво проверете на официјалната најава на Proton дали сметката е достапна',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton пријавува невообичаена активност и го ограничи пристапот до сметката. Најавете се еднаш на веб-најавата на Proton, а потоа обидете се повторно тука.',
   'Proton requires a captcha.': 'Proton бара captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton бара верификација преку {method}. Најавете се еднаш на веб-најавата на Proton и обидете се повторно.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton бара верификација преку непознат метод. Најавете се еднаш на веб-најавата на Proton и обидете се повторно.',

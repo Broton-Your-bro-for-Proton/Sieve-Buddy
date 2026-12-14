@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton wegeret it skript: {issues}',
   'Proton rejects the script: {list}': 'Proton wegeret it skript: {list}',
   'Proton reports {count} problem(s)': 'Proton melde {count} probleem/problemen',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton melde ûngewoane aktiviteit – kontrolearje earst by de offisjele Proton-oanmelding oft it account beskikber is',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton melde ûngewoane aktiviteit en hat de tagong ta it akkount beheind. Meld jo ien kear oan op de Proton-webynlog en besykje it dan hjir opnij.',
   'Proton requires a captcha.': 'Proton fereasket in captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton fereasket befêstiging fia {method}. Meld jo ien kear oan op de Proton-webynlog en besykje it opnij.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton fereasket befêstiging fia in ûnbekende metoade. Meld jo ien kear oan op de Proton-webynlog en besykje it opnij.',

@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton이 스크립트를 거부합니다: {issues}',
   'Proton rejects the script: {list}': 'Proton이 스크립트를 거부합니다: {list}',
   'Proton reports {count} problem(s)': 'Proton이 문제 {count}개를 보고했습니다',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton이 비정상적인 활동을 보고했습니다 – 먼저 공식 Proton 로그인에서 계정을 사용할 수 있는지 확인하세요',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton이 비정상적인 활동을 감지하여 계정 접근을 제한했습니다. Proton 웹 로그인에서 한 번 로그인한 후 여기서 다시 시도하세요.',
   'Proton requires a captcha.': 'Proton에서 캡차가 필요합니다.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton이 {method}을(를) 통한 확인을 요구합니다. Proton 웹 로그인에서 한 번 로그인한 후 다시 시도하세요.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton이 알 수 없는 방법으로 확인을 요구합니다. Proton 웹 로그인에서 한 번 로그인한 후 다시 시도하세요.',

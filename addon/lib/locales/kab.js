@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton yugi askript: {issues}',
   'Proton rejects the script: {list}': 'Proton yugi askript: {list}',
   'Proton reports {count} problem(s)': 'Proton yenna-d {count} n wuguren',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton yenna-d armud ur yelhi ara – senqed send deg unekcum ofisiel n Proton ma amiḍan yella',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton yeɣra armud arusrid yerna yesɛa talast ɣer umiḍan. Kcem yiwet n tikkelt ɣer unekcum web n Proton, sakkin ɛreḍ i tikelt-nniḍen da.',
   'Proton requires a captcha.': 'Proton yesra captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton yesra aselken s {method}. Kcem yiwet n tikkelt ɣer unekcum web n Proton u ɛreḍ i tikelt-nniḍen.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton yesra aselken s tarrayt arussin. Kcem yiwet n tikkelt ɣer unekcum web n Proton u ɛreḍ i tikelt-nniḍen.',

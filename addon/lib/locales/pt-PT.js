@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'O Proton rejeita o script: {issues}',
   'Proton rejects the script: {list}': 'O Proton rejeita o script: {list}',
   'Proton reports {count} problem(s)': 'O Proton comunica {count} problema(s)',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'O Proton comunica atividade invulgar – verifique primeiro no início de sessão oficial do Proton se a conta está disponível',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'O Proton comunica atividade invulgar e limitou o acesso à conta. Inicie sessão uma vez no início de sessão web do Proton e tente novamente aqui.',
   'Proton requires a captcha.': 'O Proton exige um captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'O Proton exige verificação através de {method}. Inicie sessão uma vez no início de sessão web do Proton e tente novamente.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'O Proton exige verificação através de um método desconhecido. Inicie sessão uma vez no início de sessão web do Proton e tente novamente.',

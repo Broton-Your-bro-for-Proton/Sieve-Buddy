@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton từ chối tập lệnh: {issues}',
   'Proton rejects the script: {list}': 'Proton từ chối tập lệnh: {list}',
   'Proton reports {count} problem(s)': 'Proton báo {count} vấn đề',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton báo hoạt động bất thường – trước tiên hãy kiểm tra trên trang đăng nhập Proton chính thức xem tài khoản có khả dụng không',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton báo cáo hoạt động bất thường và đã hạn chế quyền truy cập vào tài khoản. Vui lòng đăng nhập một lần trên trang đăng nhập web của Proton, sau đó thử lại tại đây.',
   'Proton requires a captcha.': 'Proton yêu cầu captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton yêu cầu xác minh qua {method}. Vui lòng đăng nhập một lần trên trang đăng nhập web của Proton rồi thử lại.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton yêu cầu xác minh bằng một phương thức không xác định. Vui lòng đăng nhập một lần trên trang đăng nhập web của Proton rồi thử lại.',

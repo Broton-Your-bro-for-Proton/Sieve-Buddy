@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton がスクリプトを拒否しました: {issues}',
   'Proton rejects the script: {list}': 'Proton がスクリプトを拒否しました: {list}',
   'Proton reports {count} problem(s)': 'Proton が {count} 件の問題を報告しました',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton が異常なアクティビティを報告しています – まず Proton の公式ログインでアカウントが利用できるか確認してください',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton が通常とは異なるアクティビティを検出し、アカウントへのアクセスを制限しました。一度 Proton の Web ログインでサインインしてから、ここでもう一度お試しください。',
   'Proton requires a captcha.': 'Proton はキャプチャを要求しています。',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton は {method} による認証を要求しています。一度 Proton の Web ログインでサインインしてから、もう一度お試しください。',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton は不明な方法による認証を要求しています。一度 Proton の Web ログインでサインインしてから、もう一度お試しください。',

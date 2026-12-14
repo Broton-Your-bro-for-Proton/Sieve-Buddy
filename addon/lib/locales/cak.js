@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton nuq\'at ri script: {issues}',
   'Proton rejects the script: {list}': 'Proton nuq\'at ri script: {list}',
   'Proton reports {count} problem(s)': 'Proton nutzijoj {count} sachoj',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton nutzijoj jun ma nïm ta b\'anoj – nab\'ey tatojtob\'ej pa ri tok pa Proton we k\'o ri kuenta\'',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton nrelesaj rutzijol chi k\'o jun na uk\'amom wi\' ri kuenta, xuq\'ajtaj ri okem. Tatok pa jumul pa ri web tok pa Proton chuqa\' tatojtob\'ej chik waral.',
   'Proton requires a captcha.': 'Proton nrajo\' jun captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton nrajo\' tojtob\'ëm rik\'in {method}. Tatok pa jumul pa ri web tok pa Proton chuqa\' tatojtob\'ej chik.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton nrajo\' tojtob\'ëm rik\'in jun b\'ey ma retaman ta. Tatok pa jumul pa ri web tok pa Proton chuqa\' tatojtob\'ej chik.',

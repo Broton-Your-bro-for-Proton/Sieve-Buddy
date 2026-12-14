@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton skript wotpokazuje: {issues}',
   'Proton rejects the script: {list}': 'Proton skript wotpokazuje: {list}',
   'Proton reports {count} problem(s)': 'Proton zdźěla {count} problemow',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton zdźěla njewšědnu aktiwitu – pruwujće prjedy w oficialnym Proton-přizjewjenju, hač konto k dispoziciji steji',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton wo njewšědnej aktiwiće rozprawja a je přistup ke kontu wobmjezował. Prošu přizjewće so jónu na webowym přizjewjenju Proton a spytajće potom tu hišće raz.',
   'Proton requires a captcha.': 'Proton žada captcha.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton žada přepruwowanje přez {method}. Prošu přizjewće so jónu na webowym přizjewjenju Proton a spytajće hišće raz.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton žada přepruwowanje přez njeznatu metodu. Prošu přizjewće so jónu na webowym přizjewjenju Proton a spytajće hišće raz.',

@@ -512,7 +512,7 @@ export const DE = {
   "Proton rejects the script: {issues}": "Proton lehnt das Skript ab: {issues}",
   "Proton rejects the script: {list}": "Proton lehnt das Skript ab: {list}",
   "Proton reports {count} problem(s)": "Proton meldet {count} Problem(e)",
-  "Proton reports unusual activity – first check in the official Proton login whether the account is available": "Proton meldet ungewöhnliche Aktivität – erst im offiziellen Proton-Login prüfen, ob das Konto frei ist",
+  "Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.": "Proton meldet ungewöhnliche Aktivität und hat den Zugang zum Konto eingeschränkt. Bitte einmal im Proton-Web-Login anmelden und es danach hier erneut versuchen.",
   "Proton requires a captcha.": "Proton verlangt ein Captcha.",
   "Proton requires verification via {method}. Please sign in once at the Proton web login and try again.": "Proton verlangt eine Verifizierung per {method}. Bitte einmal im Proton-Web-Login anmelden und es danach erneut versuchen.",
   "Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.": "Proton verlangt eine Verifizierung per unbekannter Methode. Bitte einmal im Proton-Web-Login anmelden und es danach erneut versuchen.",

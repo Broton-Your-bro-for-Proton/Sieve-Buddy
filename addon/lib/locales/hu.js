@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'A Proton elutasítja a szkriptet: {issues}',
   'Proton rejects the script: {list}': 'A Proton elutasítja a szkriptet: {list}',
   'Proton reports {count} problem(s)': 'A Proton {count} problémát jelez',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'A Proton szokatlan tevékenységet jelez: először a hivatalos Proton-bejelentkezésnél ellenőrizd, hogy a fiók elérhető-e',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'A Proton szokatlan tevékenységet jelez, és korlátozta a fiókhoz való hozzáférést. Jelentkezz be egyszer a Proton webes bejelentkezésén, majd próbáld újra itt.',
   'Proton requires a captcha.': 'A Proton captchát kér.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'A Proton ellenőrzést kér a következő módon: {method}. Jelentkezz be egyszer a Proton webes bejelentkezésén, és próbáld újra.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'A Proton ellenőrzést kér ismeretlen módon. Jelentkezz be egyszer a Proton webes bejelentkezésén, és próbáld újra.',
