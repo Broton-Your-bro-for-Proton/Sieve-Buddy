@@ -570,10 +570,16 @@ $('captcha-reopen').addEventListener('click', () => {
 
 $('captcha-continue').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
-    if (!captcha.token) return;
+    if (!captcha.token) return show('login');
     const hv = { token: captcha.token, type: captcha.type };
     resetCaptcha();
-    await attemptLogin(hv);
+    try {
+      await attemptLogin(hv);
+    } catch (error) {
+      // the token is spent: back to the password form instead of buttons that no longer do anything
+      show('login');
+      throw error;
+    }
   }),
 );
 
