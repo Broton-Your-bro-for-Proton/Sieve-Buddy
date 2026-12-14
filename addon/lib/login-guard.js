@@ -28,6 +28,8 @@ export class LoginBlockedError extends Error {
 }
 
 export function isAbuseError(error) {
+  // Proton's captcha request links to its appeal-abuse page too, but it is a step of the login, not a block
+  if (NEUTRAL_CODES.has(error?.code)) return false;
   return /unusual activity|appeal-abuse|ungewöhnliche aktivität|temporarily limited/i.test(`${error?.message ?? ''} ${JSON.stringify(error?.details ?? '')}`);
 }
 
@@ -42,7 +44,10 @@ export class LoginGuard {
   }
 
   async #state() {
-    return { attempts: [], failures: 0, blockedUntil: 0, reason: null, lastError: null, ...((await this.store.load()) ?? {}) };
+    const s = { attempts: [], failures: 0, blockedUntil: 0, reason: null, lastError: null, ...((await this.store.load()) ?? {}) };
+    // the 24-hour pause after unusual activity (0.6.5 and earlier) no longer exists; a backoff is at most 6 hours
+    if (s.lastError && s.blockedUntil === s.lastError.at + 24 * HOUR) s.blockedUntil = 0;
+    return s;
   }
 
   async status() {
