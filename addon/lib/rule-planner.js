@@ -3,7 +3,7 @@
 
 import { t } from './i18n.js';
 import { fixRequire, lintSieve } from './sieve-analyzer.js';
-import { lineOf, parseSieve } from './sieve-ast.js';
+import { lineOf, parseSieve, walkCommands } from './sieve-ast.js';
 import { PROTON_DIALECT, newScript } from './sieve-dialect.js';
 import { describeActions, firedReason, insertRuleBefore, mergeRuleIntoScript, proposeRule, ruleReached, ruleToSieve } from './sieve-rules.js';
 import { simulate } from './sieve-sim.js';
@@ -78,9 +78,10 @@ function planForScript(script, rule, section, hints, separate = false) {
 
 const defaultName = (rule) => (rule.actions.fileinto ? `→ ${rule.actions.fileinto}` : t('New rule'));
 
+/** Every if and elsif, nested ones too (a long chain or a wrapper block is still many rules), spam guard excluded. */
 const ruleCount = (sieve) => {
   try {
-    return ruleUnits(sieve).filter((u) => u.type === 'rule').length;
+    return [...walkCommands(parseSieve(sieve).commands)].filter(({ command: c }) => ['if', 'elsif'].includes(c.name) && c.test && !sieve.slice(c.test.start, c.test.end).includes(GUARD)).length;
   } catch {
     return 0;
   }
@@ -285,11 +286,13 @@ function placeBeforeBlocker(plan, rule, after, run) {
     // above the comment that names the blocker, and before a block a webmail app generated
     const unit = units.find((u) => u.type === 'rule' && u.line === blocker.line);
     const labelStart = unit && base.slice(unit.start, unit.ruleStart).includes('\n') ? unit.start : undefined;
-    const at = (unit && generatedAt(base, unit.ruleStart))?.start ?? heading?.start ?? labelStart;
+    // a generated block that holds require stays first: then the rule goes inside it, the script stays valid
+    const range = unit && generatedAt(base, unit.ruleStart);
+    const at = (range && !/^[ \t]*require\b/m.test(base.slice(range.start, unit.ruleStart)) ? range.start : undefined) ?? heading?.start ?? labelStart;
     for (const stop of [false, true]) {
       try {
         const sieve = insertRuleBefore(base, blocker.line, rule, { stop, at, label });
-        const candidate = { ...plan, section: null, skipped: null, catchAll: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: at === undefined ? blocker.line : lineOf(base, at) })) };
+        const candidate = { ...plan, section: null, skipped: null, catchAll: null, near: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: at === undefined ? blocker.line : lineOf(base, at) })) };
         const result = run(candidate);
         if (ruleReached(result, rule.actions)) {
           // lines in notes refer to the text the user sees, after the insertion

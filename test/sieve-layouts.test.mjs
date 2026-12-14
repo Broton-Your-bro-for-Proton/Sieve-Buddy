@@ -31,7 +31,7 @@ stop;
 
 test('Nextcloud Mail: markers are no sections, nothing goes inside its blocks, and the note says so', () => {
   for (const text of both(NEXTCLOUD)) {
-    assert.deepEqual(findSections(text), []);
+    assert.deepEqual(findSections(text).map((s) => s.title), ['A note of my own']);
     const { plan: p, notes } = plan(text, fromDomain('newshop.example.com', 'Shop'));
     const out = lf(p.sieve);
     // the generated rule keeps its single address, the new one comes after the last marker
@@ -169,4 +169,34 @@ test('the step names the line the new block really starts on when it goes above 
     const line = lf(p.sieve).split('\n').findIndex((l) => l.includes('"shop.example.com"')) + 1;
     assert.equal(p.steps[0].line, line);
   }
+});
+
+test('a heading of my own right next to a Nextcloud marker stays a section and takes the rule', () => {
+  const text = `### Nextcloud Mail: Filters ### DON'T EDIT ###\nrequire ["fileinto"];\n### Nextcloud Mail: Filters ### DON'T EDIT ###\n### Shops ###\nif address :domain :is "from" "a.example.com" {\n    fileinto "Shops";\n}\n\n### News ###\nif exists "list-id" {\n    fileinto "News";\n}\n### Nextcloud Mail: Filters ### DON'T EDIT ###\n# FILTER: [{"name":"X"}]\n# X\nif address :is :all "From" ["x@example.com"] {\nfileinto "X";\n}\n### Nextcloud Mail: Filters ### DON'T EDIT ###\n`;
+  for (const t of both(text)) {
+    assert.deepEqual(findSections(t).map((s) => s.title), ['Shops', 'News']);
+    const { plan: p } = plan(t, fromDomain('b.example.com', 'Shops', { seen: true }));
+    assert.equal(p.section.title, 'Shops');
+  }
+});
+
+test('a generated block that holds require stays first: a rule that must come first goes inside it, the script stays valid', () => {
+  const text = `### Nextcloud Mail: Filters ### DON'T EDIT ###\nrequire ["fileinto"];\n# FILTER: [{"name":"Shop"}]\nif address :is :all "From" ["orders@shop.example.com"] {\nfileinto "Shop";\nstop;\n}\n### Nextcloud Mail: Filters ### DON'T EDIT ###\n`;
+  const { plan: p, errors } = plan(text, fromDomain('shop.example.com', 'Receipts'), mail('orders@shop.example.com'));
+  assert.match(p.sieve, /^### Nextcloud Mail: Filters ### DON'T EDIT ###\nrequire/);
+  assert.deepEqual(errors, []);
+});
+
+test('the Proton own-filter choice never takes a big filter written as one chain or inside a wrapper for a one-rule filter', () => {
+  const small = { id: 's', name: 's', sieve: 'require ["fileinto"];\nif address :is "from" "x@example.com" {\n    fileinto "X";\n}\n' };
+  const chain = { id: 'c', name: 'c', sieve: 'require ["fileinto"];\nif header :contains "subject" "a" {\n    fileinto "A";\n}\nelsif header :contains "subject" "b" {\n    fileinto "B";\n}\n' };
+  const wrapper = { id: 'w', name: 'w', sieve: 'require ["fileinto"];\nif not header :contains "x-spam-flag" "yes" {\n    if header :contains "subject" "a" {\n        fileinto "A";\n    }\n    if header :contains "subject" "b" {\n        fileinto "B";\n    }\n}\n' };
+  for (const big of [chain, wrapper]) assert.equal(planRule({ scripts: [big, small], rule: fromDomain('club.example.com', 'Club') }).plan.targetId, big.id);
+});
+
+test('a rule moved before a blocker keeps no note about the place it had first', () => {
+  const text = 'require ["fileinto", "imap4flags"];\n\nif header :contains "subject" "order" {\n    fileinto "Orders";\n    stop;\n}\n\nif address :domain :is "from" "shop.example.com" {\n    fileinto "Shop";\n}\n\nif address :is "from" "x@example.com" {\n    fileinto "X";\n}\n';
+  const { notes } = plan(text, fromDomain('newshop.example.com', 'Shop', { seen: true }), mail('info@newshop.example.com', 'Your order'));
+  assert.match(notes[0], /^Placed before “Orders”/);
+  assert.ok(!notes.some((n) => n.includes('after the other rules')));
 });
