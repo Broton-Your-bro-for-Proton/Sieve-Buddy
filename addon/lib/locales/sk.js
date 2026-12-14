@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton skript zamieta: {issues}',
   'Proton rejects the script: {list}': 'Proton skript zamieta: {list}',
   'Proton reports {count} problem(s)': 'Proton hlási problémov: {count}',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton hlási nezvyčajnú aktivitu – najprv na oficiálnom prihlásení Proton skontrolujte, či je účet dostupný',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton hlási nezvyčajnú aktivitu a obmedzil prístup k účtu. Prihláste sa raz na webovom prihlásení Proton a potom to skúste znova tu.',
   'Proton requires a captcha.': 'Proton vyžaduje captchu.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton vyžaduje overenie cez {method}. Prihláste sa raz na webovom prihlásení Proton a skúste to znova.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton vyžaduje overenie neznámym spôsobom. Prihláste sa raz na webovom prihlásení Proton a skúste to znova.',

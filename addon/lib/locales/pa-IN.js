@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton ਸਕ੍ਰਿਪਟ ਰੱਦ ਕਰਦਾ ਹੈ: {issues}',
   'Proton rejects the script: {list}': 'Proton ਸਕ੍ਰਿਪਟ ਰੱਦ ਕਰਦਾ ਹੈ: {list}',
   'Proton reports {count} problem(s)': 'Proton {count} ਸਮੱਸਿਆ(ਵਾਂ) ਦੱਸਦਾ ਹੈ',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton ਅਸਾਧਾਰਨ ਸਰਗਰਮੀ ਦੱਸਦਾ ਹੈ – ਪਹਿਲਾਂ ਅਧਿਕਾਰਤ Proton ਲੌਗਇਨ ਵਿੱਚ ਜਾਂਚੋ ਕਿ ਖਾਤਾ ਉਪਲਬਧ ਹੈ',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton ਨੇ ਅਸਧਾਰਨ ਗਤੀਵਿਧੀ ਦੀ ਸੂਚਨਾ ਦਿੱਤੀ ਹੈ ਅਤੇ ਖਾਤੇ ਤੱਕ ਪਹੁੰਚ ਸੀਮਤ ਕਰ ਦਿੱਤੀ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ Proton ਵੈੱਬ ਲੌਗਇਨ ਉੱਤੇ ਇੱਕ ਵਾਰ ਸਾਈਨ ਇਨ ਕਰੋ, ਫਿਰ ਇੱਥੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
   'Proton requires a captcha.': 'Proton ਨੂੰ ਕੈਪਚਾ ਚਾਹੀਦਾ ਹੈ।',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton ਨੂੰ {method} ਰਾਹੀਂ ਤਸਦੀਕ ਚਾਹੀਦੀ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ Proton ਵੈੱਬ ਲੌਗਇਨ ਉੱਤੇ ਇੱਕ ਵਾਰ ਸਾਈਨ ਇਨ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton ਨੂੰ ਅਣਜਾਣ ਢੰਗ ਰਾਹੀਂ ਤਸਦੀਕ ਚਾਹੀਦੀ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ Proton ਵੈੱਬ ਲੌਗਇਨ ਉੱਤੇ ਇੱਕ ਵਾਰ ਸਾਈਨ ਇਨ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',

@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton 拒绝该脚本：{issues}',
   'Proton rejects the script: {list}': 'Proton 拒绝该脚本：{list}',
   'Proton reports {count} problem(s)': 'Proton 报告了 {count} 个问题',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton 报告异常活动：请先在 Proton 官方登录页面确认账户是否可用',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton 报告了异常活动，并已限制对该账户的访问。请先在 Proton 网页登录页面登录一次，然后在此重试。',
   'Proton requires a captcha.': 'Proton 要求完成验证码。',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton 要求通过 {method} 验证。请先在 Proton 网页登录页面登录一次，然后重试。',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton 要求通过未知方式验证。请先在 Proton 网页登录页面登录一次，然后重试。',

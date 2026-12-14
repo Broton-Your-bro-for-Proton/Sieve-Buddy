@@ -141,7 +141,11 @@ export class ProtonClient {
       return result;
     } catch (error) {
       await this.guard.onError(error);
-      throw error;
+      if (!isAbuseError(error)) throw error;
+      throw new ProtonApiError(
+        t('Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.'),
+        { status: error.status, code: error.code, details: error.details },
+      );
     }
   }
 

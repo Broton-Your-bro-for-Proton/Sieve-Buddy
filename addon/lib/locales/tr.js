@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton betiği reddediyor: {issues}',
   'Proton rejects the script: {list}': 'Proton betiği reddediyor: {list}',
   'Proton reports {count} problem(s)': 'Proton {count} sorun bildiriyor',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton olağandışı etkinlik bildiriyor – önce resmî Proton oturum açma sayfasında hesabın kullanılabilir olup olmadığını denetleyin',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton olağandışı etkinlik bildiriyor ve hesaba erişimi kısıtladı. Lütfen Proton web oturum açma sayfasında bir kez oturum açın, ardından burada yeniden deneyin.',
   'Proton requires a captcha.': 'Proton bir captcha gerektiriyor.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton {method} ile doğrulama gerektiriyor. Lütfen Proton web oturum açma sayfasında bir kez oturum açıp yeniden deneyin.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton bilinmeyen bir yöntemle doğrulama gerektiriyor. Lütfen Proton web oturum açma sayfasında bir kez oturum açıp yeniden deneyin.',

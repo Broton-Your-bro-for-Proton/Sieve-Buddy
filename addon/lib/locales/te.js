@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton స్క్రిప్ట్‌ను తిరస్కరిస్తోంది: {issues}',
   'Proton rejects the script: {list}': 'Proton స్క్రిప్ట్‌ను తిరస్కరిస్తోంది: {list}',
   'Proton reports {count} problem(s)': 'Proton {count} సమస్య(లు) నివేదిస్తోంది',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton అసాధారణ కార్యకలాపాన్ని నివేదిస్తోంది – ముందుగా అధికారిక Proton లాగిన్‌లో ఖాతా అందుబాటులో ఉందో తనిఖీ చేయండి',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton అసాధారణ కార్యకలాపాన్ని నివేదించింది మరియు ఖాతాకు ప్రాప్యతను పరిమితం చేసింది. దయచేసి Proton వెబ్ లాగిన్‌లో ఒకసారి సైన్ ఇన్ చేసి, ఆపై ఇక్కడ మళ్లీ ప్రయత్నించండి.',
   'Proton requires a captcha.': 'Protonకు క్యాప్చా అవసరం.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Protonకు {method} ద్వారా ధృవీకరణ అవసరం. దయచేసి Proton వెబ్ లాగిన్‌లో ఒకసారి సైన్ ఇన్ చేసి మళ్లీ ప్రయత్నించండి.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Protonకు తెలియని పద్ధతి ద్వారా ధృవీకరణ అవసరం. దయచేసి Proton వెబ్ లాగిన్‌లో ఒకసారి సైన్ ఇన్ చేసి మళ్లీ ప్రయత్నించండి.',

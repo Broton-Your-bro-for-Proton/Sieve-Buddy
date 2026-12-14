@@ -40,28 +40,30 @@ test('wrong password and captcha do not cause a pause, other errors back off exp
   assert.equal((await g.status()).blockedUntil, null);
 });
 
-test('Proton abuse message blocks for 24 hours', async () => {
+test('Proton abuse message causes no pause, the login says to use the web login first', async () => {
   const now = clock();
   const g = new LoginGuard(memory(), now);
-  const abuse = new ProtonApiError(
-    'Our systems detected unusual activity targeting your account. To protect you from potential compromise, we have temporarily limited access to it.',
-    { status: 422, code: 2028 },
-  );
-  assert.equal(isAbuseError(abuse), true);
-  await g.onError(abuse);
+  const message =
+    'Our systems detected unusual activity targeting your account. To protect you from potential compromise, we have temporarily limited access to it.';
+  assert.equal(isAbuseError(new ProtonApiError(message, { status: 422, code: 2028 })), true);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ Code: 2028, Error: message }), { status: 422 });
+  try {
+    const client = new ProtonClient({ bcrypt: {}, store: memory(), guard: g });
+    await assert.rejects(client.login('a', 'b'), (e) => e.code === 2028 && /Proton web login, then try again/.test(e.message));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
   const s = await g.status();
-  assert.equal(s.blockedUntil, now() + 24 * 60 * MIN);
-  assert.match(s.reason, /unusual activity/);
+  assert.equal(s.blockedUntil, null);
   assert.equal(s.lastError.code, 2028);
-  await assert.rejects(g.beforeAttempt(), /Login paused until/);
-  await g.reset();
   await g.beforeAttempt();
 });
 
 test('the client consults the guard and does not even contact Proton while blocked', async () => {
   const now = clock();
   const guard = new LoginGuard(memory(), now);
-  await guard.onError(new ProtonApiError('unusual activity', { status: 422 }));
+  await guard.onError(new ProtonApiError('server error', { status: 500 }));
   let calls = 0;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => {

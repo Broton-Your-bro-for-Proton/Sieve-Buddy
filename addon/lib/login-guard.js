@@ -1,13 +1,13 @@
 // Keeps password logins rare. Proton's abuse protection reacts to repeated logins from unknown clients,
-// so: at most a few attempts per window, growing pauses after failures, and a long stop after Proton
-// reports unusual activity. Refreshing an existing session is not affected.
+// so: at most a few attempts per window and growing pauses after failures. Unusual activity reported by
+// Proton causes no pause: the user is told to sign in at the Proton web login first and may then try
+// again. Refreshing an existing session is not affected.
 
 import { dateLocale, t } from './i18n.js';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const WINDOW = 15 * MINUTE;
 const MAX_ATTEMPTS = 3;
-const ABUSE_BLOCK = 24 * HOUR;
 const BACKOFF_BASE = 5 * MINUTE;
 const BACKOFF_MAX = 6 * HOUR;
 
@@ -80,10 +80,7 @@ export class LoginGuard {
     const s = await this.#state();
     const now = this.now();
     s.lastError = { at: now, status: error?.status ?? null, code: error?.code ?? null, message: String(error?.message ?? error).slice(0, 300) };
-    if (isAbuseError(error)) {
-      s.blockedUntil = now + ABUSE_BLOCK;
-      s.reason = t('Proton reports unusual activity – first check in the official Proton login whether the account is available');
-    } else if (!NEUTRAL_CODES.has(error?.code) && error?.name !== 'LoginBlockedError') {
+    if (!isAbuseError(error) && !NEUTRAL_CODES.has(error?.code) && error?.name !== 'LoginBlockedError') {
       s.failures += 1;
       const pause = Math.min(BACKOFF_MAX, BACKOFF_BASE * 2 ** (s.failures - 1));
       s.blockedUntil = now + pause;

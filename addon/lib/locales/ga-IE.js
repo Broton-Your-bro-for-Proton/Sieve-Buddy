@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Diúltaíonn Proton don script: {issues}',
   'Proton rejects the script: {list}': 'Diúltaíonn Proton don script: {list}',
   'Proton reports {count} problem(s)': 'Tuairiscíonn Proton {count} fadhb',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Tuairiscíonn Proton gníomhaíocht neamhghnách – seiceáil ar dtús ar shíniú isteach oifigiúil Proton an bhfuil an cuntas ar fáil',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Tuairiscíonn Proton gníomhaíocht neamhghnách agus tá rochtain ar an gcuntas teoranta aige. Sínigh isteach uair amháin ar shíniú isteach gréasáin Proton, ansin bain triail eile as anseo.',
   'Proton requires a captcha.': 'Teastaíonn captcha ó Proton.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Teastaíonn fíorúchán ó Proton trí {method}. Sínigh isteach uair amháin ar shíniú isteach gréasáin Proton agus bain triail eile as.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Teastaíonn fíorúchán ó Proton trí mhodh anaithnid. Sínigh isteach uair amháin ar shíniú isteach gréasáin Proton agus bain triail eile as.',

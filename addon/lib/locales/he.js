@@ -506,7 +506,7 @@ export default {
   'Proton rejects the script: {issues}': 'Proton דוחה את הסקריפט: {issues}',
   'Proton rejects the script: {list}': 'Proton דוחה את הסקריפט: {list}',
   'Proton reports {count} problem(s)': 'Proton מדווח על {count} בעיות',
-  'Proton reports unusual activity – first check in the official Proton login whether the account is available': 'Proton מדווח על פעילות חריגה – בדקו קודם בהתחברות הרשמית של Proton אם החשבון זמין',
+  'Proton reports unusual activity and has limited access to the account. Sign in once at the Proton web login, then try again here.': 'Proton מדווח על פעילות חריגה והגביל את הגישה לחשבון. התחברו פעם אחת בהתחברות האינטרנטית של Proton ואז נסו שוב כאן.',
   'Proton requires a captcha.': 'Proton דורש CAPTCHA.',
   'Proton requires verification via {method}. Please sign in once at the Proton web login and try again.': 'Proton דורש אימות באמצעות {method}. התחברו פעם אחת בהתחברות האינטרנטית של Proton ונסו שוב.',
   'Proton requires verification via an unknown method. Please sign in once at the Proton web login and try again.': 'Proton דורש אימות בשיטה לא מוכרת. התחברו פעם אחת בהתחברות האינטרנטית של Proton ונסו שוב.',
