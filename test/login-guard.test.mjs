@@ -91,3 +91,28 @@ test('API errors are reported to the logging hook without secrets', async () => 
     globalThis.fetch = realFetch;
   }
 });
+
+test('Proton\'s captcha request is not abuse, although it links to the appeal-abuse page', async () => {
+  const now = clock();
+  const g = new LoginGuard(memory(), now);
+  const captcha = new ProtonApiError(
+    'For security reasons, please complete CAPTCHA. If you can\'t pass it, please try updating your app or contact us here: https://proton.me/support/appeal-abuse',
+    { status: 422, code: 9001 },
+  );
+  assert.equal(isAbuseError(captcha), false);
+  await g.onError(captcha);
+  assert.equal((await g.status()).blockedUntil, null);
+});
+
+test('a 24-hour pause stored by 0.6.5 is lifted, a backoff pause stays', async () => {
+  const now = clock();
+  const at = now() - 60 * MIN;
+  const old = memory();
+  await old.save({ attempts: [], failures: 0, blockedUntil: at + 24 * 60 * MIN, reason: 'x', lastError: { at, code: 9001 } });
+  assert.equal((await new LoginGuard(old, now).status()).blockedUntil, null);
+  await new LoginGuard(old, now).beforeAttempt();
+
+  const backoff = new LoginGuard(memory(), now);
+  await backoff.onError(new ProtonApiError('server error', { status: 500 }));
+  assert.equal((await backoff.status()).blockedUntil, now() + 5 * MIN);
+});
