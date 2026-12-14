@@ -7,7 +7,7 @@ import { lineOf, parseSieve } from './sieve-ast.js';
 import { PROTON_DIALECT, newScript } from './sieve-dialect.js';
 import { describeActions, firedReason, insertRuleBefore, mergeRuleIntoScript, proposeRule, ruleReached, ruleToSieve } from './sieve-rules.js';
 import { simulate } from './sieve-sim.js';
-import { catchAllPoint, findSections, resolveSection, sectionNote } from './sieve-sections.js';
+import { catchAllPoint, findSections, generatedAt, generatedLine, generatorOf, resolveSection, ruleLabel, ruleUnits, sectionNote } from './sieve-sections.js';
 
 const GUARD = 'vnd.proton.spam-threshold';
 
@@ -16,7 +16,8 @@ const GUARD = 'vnd.proton.spam-threshold';
  * may be extended. `chosen` reports the section actually used.
  */
 function sectionOptions(section, rule, hints) {
-  const out = { chosen: null };
+  // nothing is merged into code a webmail app generated: it would be lost or contradict the app
+  const out = { chosen: null, within: (sieve, line) => !generatedLine(sieve, line) };
   if (section && typeof section === 'object' && section.new) {
     out.heading = String(section.new).replace(/[\r\n]+/g, ' ').trim();
     out.chosen = { title: out.heading, new: true };
@@ -27,10 +28,12 @@ function sectionOptions(section, rule, hints) {
     const r = resolveSection(sieve, section, rule, hints);
     out.chosen = r.section ? { title: r.section.title, line: r.section.line, displaced: r.displaced } : null;
     out.skipped = r.skipped ?? null;
+    out.near = r.near ?? null;
     return r.at;
   };
   if (section && section !== 'auto') {
     out.within = (sieve, line) => {
+      if (generatedLine(sieve, line)) return false;
       const sections = findSections(sieve);
       const i = sections.findIndex((x) => x.title === section || x.index === section);
       if (i === -1) return true;
@@ -43,15 +46,16 @@ function sectionOptions(section, rule, hints) {
 function planForScript(script, rule, section, hints, separate = false) {
   const options = sectionOptions(section, rule, hints);
   if (separate) options.within = () => false;
+  options.label = ruleLabel(script.sieve, rule);
   let merged = mergeRuleIntoScript(script, rule, options);
   // a new block that went to the end of the file goes before catch-all rules there, with stop when it files
   // the message (otherwise the catch-all's fileinto would win)
   let catchAll = null;
-  const atEnd = (section ?? 'auto') === 'auto' && !options.chosen && merged.steps.every((s) => s.kind === 'new-block');
+  const atEnd = (section ?? 'auto') === 'auto' && !options.chosen && !options.near && merged.steps.every((s) => s.kind === 'new-block');
   const point = atEnd && catchAllPoint(script.sieve);
   if (point) {
     const stop = Boolean(rule.actions.fileinto) && !rule.actions.stop;
-    merged = mergeRuleIntoScript(script, stop ? { ...rule, actions: { ...rule.actions, stop } } : rule, { place: () => point, within: () => false });
+    merged = mergeRuleIntoScript(script, stop ? { ...rule, actions: { ...rule.actions, stop } } : rule, { place: () => point, within: () => false, label: options.label });
     catchAll = { before: catchAllPoint(merged.sieve)?.line ?? point.line, stop };
   }
   const merges = merged.steps.filter((s) => s.kind !== 'new-block' && s.kind !== 'covered').length;
@@ -66,12 +70,21 @@ function planForScript(script, rule, section, hints, separate = false) {
     steps: merged.steps,
     section: placed ? options.chosen : null,
     skipped: placed ? options.skipped : null,
+    near: placed && !catchAll ? options.near : null,
     catchAll,
     score: merges * 10 + covered * 5 + sameFolder * 2,
   };
 }
 
 const defaultName = (rule) => (rule.actions.fileinto ? `→ ${rule.actions.fileinto}` : t('New rule'));
+
+const ruleCount = (sieve) => {
+  try {
+    return ruleUnits(sieve).filter((u) => u.type === 'rule').length;
+  } catch {
+    return 0;
+  }
+};
 
 /**
  * @param {object} p
@@ -96,21 +109,28 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
   }
   // a disabled filter never runs: the automatic choice must not add the rule there
   const runnable = scripts.filter((s) => s.enabled !== false);
+  const ownFilter = () => ({
+    targetId: null,
+    name: newName?.trim() || defaultName(rule),
+    before: '',
+    sieve: fixRequire(`${newScript('', dialect)}\n${ruleToSieve(rule)}\n`),
+    steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block' })),
+  });
   let plan;
+  let own = false;
   if (target === 'new' || (target === 'auto' && !runnable.length)) {
-    plan = {
-      targetId: null,
-      name: newName?.trim() || defaultName(rule),
-      before: '',
-      sieve: fixRequire(`${newScript('', dialect)}\n${ruleToSieve(rule)}\n`),
-      steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block' })),
-    };
+    plan = ownFilter();
   } else if (target !== 'auto') {
     const script = scripts.find((s) => s.id === target);
     if (!script) throw new Error(t('Filter {id} not found', { id: target }));
     plan = planForScript(script, rule, section, hints);
   } else {
-    plan = runnable.map((s) => planForScript(s, rule, section, hints)).sort((a, b) => b.score - a.score)[0];
+    const counts = new Map(runnable.map((s) => [s.id, ruleCount(s.sieve)]));
+    // nothing fits: the filter with the most rules, or a filter of its own on Proton when the filters there
+    // hold one rule each (the layout Proton's own filter editor makes)
+    const ranked = runnable.map((s) => planForScript(s, rule, section, hints)).sort((a, b) => b.score - a.score || counts.get(b.targetId) - counts.get(a.targetId));
+    own = ranked[0].score === 0 && dialect.proton && section === 'auto' && runnable.length > 1 && [...counts.values()].every((n) => n <= 1);
+    plan = own ? ownFilter() : ranked[0];
   }
 
   const notes = [];
@@ -162,10 +182,27 @@ export function planRule({ scripts, rule, target = 'auto', newName, section = 'a
       ? t('Inserted before the catch-all rule in line {line} and ended with “stop”, so that rule keeps collecting only what no other rule took.', { line: plan.catchAll.before })
       : t('Inserted before the catch-all rule in line {line}, so that rule keeps collecting only what no other rule took.', { line: plan.catchAll.before }));
   const note = sectionNote({ skipped: plan.skipped, section: plan.section, displaced: plan.section?.displaced });
-  notes.unshift(...[note, catchAll].filter(Boolean));
+  const near = plan.near && t('Placed after the other rules for “{folder}” (line {line}).', plan.near);
+  const app = plan.targetId && generatorOf(plan.before);
+  const generated =
+    app &&
+    (app === 'Nextcloud Mail'
+      ? t('The blocks {app} manages stay untouched: the rule goes outside them, where {app} keeps it.', { app })
+      : t('{app} manages this script and rewrites it when filters are saved there: a rule added here may be lost then.', { app }));
+  notes.unshift(...[generated, own && t('No existing filter fits this rule, so it gets a filter of its own.'), note, near, catchAll].filter(Boolean));
+  // another rule files the message too: a second copy, easy to miss (a :copy is one on purpose)
+  const others = rule.actions.fileinto && after && ruleReached(after, rule.actions) ? (after.copies ?? []).filter((c) => !c.copy && c.folder !== rule.actions.fileinto).map((c) => c.folder) : [];
+  if (others.length) notes.push(t('Another rule also files this message into {folders}: it will be in more than one folder.', { folders: others.map((f) => `“${f}”`).join(', ') }));
 
   const conflicts = rule.conditions.length === 1 ? proposeRule(scripts, rule).conflicts : [];
-  const errors = lintSieve(plan.sieve, { dialect }).filter((i) => i.severity === 'error');
+  // only errors the change brings in: an existing script may already use what this server lacks
+  const lint = (sieve) => (sieve ? lintSieve(sieve, { dialect }).filter((i) => i.severity === 'error') : []);
+  const known = lint(plan.before).map((i) => i.message);
+  const errors = lint(plan.sieve).filter((i) => {
+    const k = known.indexOf(i.message);
+    if (k !== -1) known.splice(k, 1);
+    return k === -1;
+  });
   return { plan, after, notes, conflicts, errors };
 }
 
@@ -239,14 +276,20 @@ function placeBeforeBlocker(plan, rule, after, run) {
     .map((f) => ({ ...f, line: lineInBase(plan.sieve, base, f.line) }))
     .filter((f) => f.line);
   const sections = findSections(base);
+  const units = ruleUnits(base);
+  const label = ruleLabel(base, rule);
   for (const blocker of blockers) {
     // the first rule of a section: the new block goes above its heading, not under it
     // (only a plain heading: one over require or the spam guard stays above them)
     const heading = sections.find((s) => s.rules[0]?.line === blocker.line && s.setupEnd === s.headerEnd);
+    // above the comment that names the blocker, and before a block a webmail app generated
+    const unit = units.find((u) => u.type === 'rule' && u.line === blocker.line);
+    const labelStart = unit && base.slice(unit.start, unit.ruleStart).includes('\n') ? unit.start : undefined;
+    const at = (unit && generatedAt(base, unit.ruleStart))?.start ?? heading?.start ?? labelStart;
     for (const stop of [false, true]) {
       try {
-        const sieve = insertRuleBefore(base, blocker.line, rule, { stop, at: heading?.start });
-        const candidate = { ...plan, section: null, skipped: null, catchAll: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: heading?.line ?? blocker.line })) };
+        const sieve = insertRuleBefore(base, blocker.line, rule, { stop, at, label });
+        const candidate = { ...plan, section: null, skipped: null, catchAll: null, sieve, steps: rule.conditions.map((condition) => ({ condition, kind: 'new-block', line: at === undefined ? blocker.line : lineOf(base, at) })) };
         const result = run(candidate);
         if (ruleReached(result, rule.actions)) {
           // lines in notes refer to the text the user sees, after the insertion

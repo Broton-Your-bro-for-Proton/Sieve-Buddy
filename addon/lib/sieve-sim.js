@@ -43,14 +43,16 @@ export function simulate(scripts, message, options = {}) {
     guessed: false, // a test was assumed false because the simulator cannot evaluate it
     // rfc
     implicitKeep: true,
-    copies: [], // {folder, flags}
+    copies: [], // {folder, flags, copy?}: copy = only stored with :copy
     redirects: [],
   };
   // the same mailbox twice is stored once; its flags are combined (as Dovecot/Pigeonhole does)
-  const storeCopy = (folder, flags) => {
+  const storeCopy = (folder, flags, copy) => {
     const existing = state.copies.find((c) => c.folder === folder);
-    if (existing) existing.flags = [...new Set([...existing.flags, ...flags])];
-    else state.copies.push({ folder, flags: [...flags] });
+    if (existing) {
+      existing.flags = [...new Set([...existing.flags, ...flags])];
+      if (!copy) delete existing.copy;
+    } else state.copies.push({ folder, flags: [...flags], ...(copy && { copy }) });
   };
 
   for (const script of scripts) {
@@ -199,7 +201,7 @@ export function simulate(scripts, message, options = {}) {
         const target = str(0);
         if (rfc) {
           const flagsIdx = c.args.findIndex((a) => a.value === ':flags');
-          storeCopy(target, flagsIdx >= 0 ? strs(c.args[flagsIdx + 1]).map((x) => expand(x, ctx)) : state.flags);
+          storeCopy(target, flagsIdx >= 0 ? strs(c.args[flagsIdx + 1]).map((x) => expand(x, ctx)) : state.flags, Boolean(tags[':copy']));
           if (!tags[':copy']) state.implicitKeep = false;
           return;
         }

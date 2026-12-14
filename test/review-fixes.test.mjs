@@ -43,11 +43,8 @@ test('plain comments above single rules move and disappear with their rule', () 
   assert.doesNotMatch(deleted, /Zalando/);
   const moved = moveRule(text, ruleLine(text, 'x-z'), -1);
   assert.match(moved, /# Zalando, also flagged\nif exists "x-z"[\s\S]*# Amazon orders\nif exists "x-a"/);
-  // for placing new rules they are still sections
-  assert.deepEqual(titles(text), [
-    ['Amazon orders', 1],
-    ['Zalando, also flagged', 1],
-  ]);
+  // the rule window reads them the same way: names, not sections
+  assert.deepEqual(titles(text), []);
 });
 
 test('a new section title cannot break out of its comment line', () => {

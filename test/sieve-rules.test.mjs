@@ -76,14 +76,22 @@ test('the same value with different actions is a conflict', () => {
   assert.match(result.conflicts[0].message, /ebay\.de/);
 });
 
-test('a different condition with the same action extends an existing anyof', () => {
+test('a different condition on the same header with the same action extends an existing anyof', () => {
   const { proposals } = proposeRule(scripts, {
-    conditions: [{ kind: 'address', header: 'from', part: 'domain', match: 'is', value: 'substack.com' }],
+    conditions: [{ kind: 'header', header: 'subject', match: 'is', value: 'Weekly' }],
     actions: { fileinto: 'Newsletter' },
   });
   assert.equal(proposals[0].kind, 'extend-anyof');
-  assert.match(proposals[0].sieve, /header :contains "subject" "Newsletter",\n {4}address :domain :is "from" "substack\.com"\n\)/);
+  assert.match(proposals[0].sieve, /header :contains "subject" "Newsletter",\n {4}header :is "subject" "Weekly"\n\)/);
   assert.deepEqual(errors(proposals[0].sieve), []);
+});
+
+test('a sender never joins a rule that tests other headers, and nothing joins a rule filing into a variable', () => {
+  const sender = { conditions: [{ kind: 'address', header: 'from', part: 'domain', match: 'is', value: 'substack.com' }], actions: { fileinto: 'Newsletter' } };
+  assert.equal(proposeRule(scripts, sender).proposals[0].kind, 'new-block');
+  const variable = [{ id: 'v', name: 'v', sieve: 'require ["fileinto", "variables"];\nif address :is "from" "a@example.com" {\n    fileinto "${box}";\n}\n' }];
+  const rule = { conditions: [{ kind: 'address', header: 'from', match: 'is', value: 'c@example.com' }], actions: { fileinto: '${box}' } };
+  assert.equal(proposeRule(variable, rule).proposals[0].kind, 'new-block');
 });
 
 test('a single test with the same action gets wrapped in anyof', () => {
@@ -141,9 +149,10 @@ test('multi-condition rules merge every condition into the block with the same a
     ],
     actions: { fileinto: 'Einkäufe', seen: true },
   });
-  assert.deepEqual(steps.map((s) => s.kind), ['covered', 'append-key', 'wrap-anyof']);
-  assert.match(sieve, /anyof\(\n {4}address :domain :is "from" \["amazon\.de", "ebay\.de", "otto\.de"\],\n {4}header :contains "subject" "Order"\n\) \{/);
-  assert.equal((sieve.match(/fileinto "Einkäufe"/g) ?? []).length, 1);
+  // the subject test is not like the sender list: it gets a block of its own
+  assert.deepEqual(steps.map((s) => s.kind), ['covered', 'append-key', 'new-block']);
+  assert.match(sieve, /address :domain :is "from" \["amazon\.de", "ebay\.de", "otto\.de"\] \{/);
+  assert.match(sieve, /if header :contains "subject" "Order" \{\n {4}addflag "\\\\Seen";\n {4}fileinto "Einkäufe";\n\}/);
   assert.deepEqual(errors(sieve), []);
 });
 

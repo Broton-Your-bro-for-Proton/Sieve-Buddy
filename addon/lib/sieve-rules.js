@@ -290,11 +290,14 @@ export function proposeRule(scripts, rule) {
         }
       }
 
-      if (!mergeable || !single || !actions || !sameEffect(actions, rule.actions) || command.test.name === 'allof' || command.test.name === 'not') continue;
+      // a folder from a variable is the script's own logic, not a list to grow
+      if (!mergeable || !single || !actions || actions.fileinto?.includes('${') || !sameEffect(actions, rule.actions) || command.test.name === 'allof' || command.test.name === 'not') continue;
       // a rule that matches exactly, stop included, wins over one that differs only in stop
       const penalty = sameActions(actions, rule.actions) ? 0 : 1;
 
       const target = descs.find((d) => d && sameForm(d, single));
+      // only like into like: a sender joins tests on the same header, never a spam flag or a list test
+      if (!target && !descs.some((d) => d && single.kind !== 'exists' && d.kind !== 'exists' && d.headers.includes(single.header.toLowerCase()))) continue;
       if (target) {
         if (keyCovered(target, single.value)) continue;
         push(
@@ -375,11 +378,16 @@ export function insertBlock(sieve, code, at = null, heading = '') {
  *   in the (already merged) text, see sectionInsertPoint; null = end of the script
  * @param {(sieve: string, line: number) => boolean} [options.within]  only merge into blocks it accepts
  * @param {string} [options.heading]  put everything into a new section with this title
+ * @param {string} [options.label]  comment line naming a new block, see ruleLabel
  * @returns {{sieve: string, steps: Array<{condition: object, kind: string, line?: number}>}}
  */
 export function mergeRuleIntoScript(script, rule, options = {}) {
-  const { place = null, within = null, heading = '' } = options;
-  const insert = (sieve, code) => insertBlock(sieve, code, place?.(sieve) ?? null, heading);
+  const { place = null, within = null, heading = '', label = '' } = options;
+  const insert = (sieve, code) => {
+    const at = place?.(sieve) ?? null;
+    // an elsif continues a chain: no label between its links
+    return insertBlock(sieve, at?.elsif ? code : label + code, at, heading);
+  };
   if ((rule.combine === 'allof' && rule.conditions.length > 1) || heading) {
     const placed = insert(script.sieve, ruleToSieve(rule));
     const steps = rule.combine === 'allof' && rule.conditions.length > 1 ? [{ condition: null, kind: 'new-block' }] : rule.conditions.map((condition) => ({ condition, kind: 'new-block' }));
@@ -417,8 +425,8 @@ export function mergeRuleIntoScript(script, rule, options = {}) {
  * Inserts the rule as a new block right before the top-level command that starts on `line`
  * (used when an earlier block would otherwise catch the mail first, e.g. with `stop`).
  */
-/** `at`: an offset above the block (its heading) to insert at instead. */
-export function insertRuleBefore(sieve, line, rule, { stop = false, at = null } = {}) {
+/** `at`: an offset above the block (its heading) to insert at instead; `label`: comment line naming the new block. */
+export function insertRuleBefore(sieve, line, rule, { stop = false, at = null, label = '' } = {}) {
   const ast = parseSieve(sieve);
   const command = ast.commands.find((c) => lineOf(sieve, c.start) === line);
   if (!command) throw new Error(t('No block starts at line {line}', { line }));
@@ -426,7 +434,7 @@ export function insertRuleBefore(sieve, line, rule, { stop = false, at = null } 
   if (command.name === 'elsif' || command.name === 'else') throw new Error(t('No block starts at line {line}', { line }));
   const indent = indentOf(sieve, command.start);
   const placed = stop ? { ...rule, actions: { ...rule.actions, stop: true } } : rule;
-  const block = ruleToSieve(placed).replace(/\n/g, `\n${indent}`);
+  const block = (label + ruleToSieve(placed)).replace(/\n/g, `\n${indent}`);
   const start = at ?? command.start;
   return sameLineEndings(sieve, fixRequire(`${sieve.slice(0, start)}${block}\n\n${at === null ? indent : ''}${sieve.slice(start)}`));
 }
