@@ -1,0 +1,205 @@
+name: release-intake
+
+# Daily: builds a release candidate when the add-on or the service changed
+# since the latest release and every change since then came from Dependabot
+# or the agent run (dependency updates, Thunderbird fixes). Changes of the
+# owner need a check with a real Proton account first; after it, the owner
+# starts this workflow with include_owner_changes. Runs the unit, service and
+# e2e tests (current ESR, newest release, beta), packs both builds and opens a
+# candidate PR with them as an artifact of this run. It never publishes;
+# release.yml does. Pause with UPDATE_AGENT=false.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      include_owner_changes:
+        description: Release the owner's changes too (checked with a real Proton account)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: vars.UPDATE_AGENT != 'false' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # required to push the candidate branch
+      pull-requests: write # required to open the candidate PR, never to merge it
+      actions: write # required to start CI on the candidate PR
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # release tags, to compare with the latest release
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Only a person may release the owner's changes, never the agent run.
+          OWNER: ${{ inputs.include_owner_changes && github.triggering_actor != 'github-actions[bot]' }}
+          SHIPPED: addon server/src server/package.json server/package-lock.json Dockerfile scripts/package.mjs scripts/vendor.mjs
+        run: |
+          set -euo pipefail
+          # The newest release, a pre-release too, sets the version; the
+          # latest stable release is what users have, so the authors count
+          # from there: an owner change in a pre-release is not checked yet.
+          tag="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          stable="$(gh release view --json tagName --jq .tagName)"
+          for t in "$tag" "$stable"; do
+            [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected release: $t"; exit 1; }
+          done
+          # shellcheck disable=SC2086 # SHIPPED is a list of paths
+          if git diff --quiet "$tag" HEAD -- $SHIPPED; then
+            echo "Nothing shipped changed since $tag"
+            exit 0
+          fi
+          # Authors and co-authors of every shipped change since the stable
+          # release; owner work squashed into a bot PR shows as a co-author.
+          # shellcheck disable=SC2086
+          others="$(git log --format='%an%n%(trailers:key=Co-authored-by,valueonly)' "$stable..HEAD" -- $SHIPPED \
+            | sed 's/ *<.*//' | grep -v -x -e '' -e 'dependabot\[bot\]' -e 'github-actions\[bot\]' | sort -u | paste -sd ' ' || true)"
+          if [[ -n "$others" && "$OWNER" != true ]]; then
+            echo "Changes of the owner since $tag wait for a release by the owner"
+            exit 0
+          fi
+          released="${tag#v}"
+          current="$(node -p 'require("./addon/manifest.json").version')"
+          # Keeps a version a PR set above the latest release, otherwise the next patch.
+          version="$(node -e '
+            const [r, m] = process.argv.slice(1).map(v => v.split(".").map(Number));
+            const above = m[0] - r[0] || m[1] - r[1] || m[2] - r[2];
+            console.log(above > 0 ? m.join(".") : [r[0], r[1], r[2] + 1].join("."));
+          ' "$released" "$current")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "released=$released" >> "$GITHUB_OUTPUT"
+          [[ -z "$others" ]] && echo "bots=true" >> "$GITHUB_OUTPUT" || true
+      - id: open
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Named after main's commit, so a candidate main moved past is
+          # replaced instead of kept.
+          branch="automation/release-${VERSION}-${GITHUB_SHA::7}"
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+          # Repeated runs converge on one candidate: the open PR from branch,
+          # opened by the workflow token from this repository (a fork can
+          # name its branch the same). Other candidate branches are leftovers
+          # and are removed, so a run that cannot open the PR fails every day
+          # instead of turning green.
+          open="$(gh pr list --head "${branch}" --state open --json isCrossRepository,author \
+            --jq '[.[] | select((.isCrossRepository | not) and .author.login == "app/github-actions")] | length')"
+          if [[ "$open" != 0 ]]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for pr in $(gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository,author \
+            --jq '.[] | select((.isCrossRepository | not) and .author.login == "app/github-actions" and (.headRefName | startswith("automation/release-"))) | .number'); do
+            gh pr close "$pr" --delete-branch
+          done
+          git ls-remote --heads origin 'automation/release-*' | while read -r _ ref; do
+            git push origin --delete "${ref#refs/heads/}"
+          done
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - name: Set the version
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Edits the text in place so the manifest keeps its formatting.
+          node -e '
+            const fs = require("fs");
+            const file = "addon/manifest.json";
+            fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/("version": )"[^"]+"/, `$1"${process.env.VERSION}"`));
+          '
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm --prefix server version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Tests
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm ci --prefix server --no-audit --no-fund
+          npm run test:all
+          npm run lint
+          npm run lint:store
+      - id: tb
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        run: node scripts/thunderbird-targets.mjs
+      - name: e2e against the newest release
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        env:
+          TB: ${{ steps.tb.outputs.release }}
+        run: node scripts/fetch-thunderbird.mjs "$TB" && node test/e2e/run.mjs ".cache/thunderbird/$TB/core/thunderbird.exe"
+      - name: e2e against the current ESR
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        env:
+          TB: ${{ steps.tb.outputs.esr }}
+        run: node scripts/fetch-thunderbird.mjs "$TB" && node test/e2e/run.mjs ".cache/thunderbird/$TB/core/thunderbird.exe"
+      - name: e2e against the beta
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true' && steps.tb.outputs.beta != ''
+        env:
+          TB: ${{ steps.tb.outputs.beta }}
+        run: node scripts/fetch-thunderbird.mjs "$TB" && node test/e2e/run.mjs ".cache/thunderbird/$TB/core/thunderbird.exe"
+      - name: Pack
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        run: node scripts/package.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        with:
+          name: xpi
+          path: |
+            dist/sieve-buddy-${{ steps.plan.outputs.version }}.xpi
+            dist/sieve-buddy-${{ steps.plan.outputs.version }}-atn.xpi
+          if-no-files-found: error
+      - name: Open the candidate PR
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.open.outputs.branch }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          RELEASED: ${{ steps.plan.outputs.released }}
+          BOTS: ${{ steps.plan.outputs.bots }}
+          ESR: ${{ steps.tb.outputs.esr }}
+          LATEST: ${{ steps.tb.outputs.release }}
+          BETA: ${{ steps.tb.outputs.beta }}
+        run: |
+          set -euo pipefail
+          title="Release ${VERSION}"
+          body="Releases ${VERSION} with the changes merged since v${RELEASED}"
+          if [[ "$BOTS" == true ]]; then body+=" (dependency updates and fixes of the agent run)"; fi
+          tested="${ESR%esr} ESR and ${LATEST}"
+          if [[ -n "$BETA" ]]; then tested="${ESR%esr} ESR, ${LATEST} and ${BETA}"; fi
+          body+=". Tests, lint and the e2e suite passed against Thunderbird ${tested} in run ${GITHUB_RUN_ID}, which holds the tested XPIs."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add addon/manifest.json package.json package-lock.json server/package.json server/package-lock.json updates.json
+          # Empty when a merged PR already set everything: the PR still
+          # carries the tested run to release.yml, which closes it unmerged.
+          git commit --allow-empty -m "$title"
+          git push origin "$BRANCH"
+          # A PR opened with the workflow token starts no workflow on its own.
+          # CI starts first: a PR is only left open once everything before it
+          # worked, otherwise the next run rebuilds the branch.
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"

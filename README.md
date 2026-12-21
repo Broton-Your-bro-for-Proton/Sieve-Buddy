@@ -43,14 +43,14 @@ Inbox Zero / Claude ── MCP ──────────────┤
   - In addition **the server itself** checks: Proton, or `CHECKSCRIPT` via ManageSieve.
   - **Hover help**, **outline**, **formatter**, "Complete require"
   - **Warnings on overlaps:** the same value in two blocks (duplicate or with a different action) and addresses that a domain rule already covers
-- **One large file with sections:** comment headings such as `### Shops ###` or a title between `# =====` lines structure a script into sections (without decorated headings, every comment above a rule counts).
+- **One large file with sections:** comment headings such as `### Shops ###` or a title between `# =====` lines structure a script into sections. Without decorated headings, plain comments count too, unless the file has one comment per rule: then they name their rule (see [How your script is read](#-how-your-script-is-read)).
   - The **outline** shows the rules per section. ↑/↓ moves a rule, across a heading into the neighboring section, ✕ deletes it. A comment directly above the rule moves along.
   - **Suggest sections** inserts one heading per group of rules with the same target folder into a file without headings, without reordering rules.
 - **✨ Rule assistant:** 16 templates, including domains, mailing lists, invoices, shops, GitHub, monitoring, out of office and contact protection. New values are **merged into matching blocks**, new blocks land in the matching section (the template's category helps with the choice). Templates that only exist on Proton are hidden for other servers.
 - **Test mail (simulator):** The "Test mail" button above the editor shows where a mail ends up, with Proton's behavior or according to **RFC 5228** (implicit `keep`, `fileinto` as a copy, `:copy`, `redirect`). The RFC mode is **verified against real Dovecot delivery**.
 - **Sieve rule from mail:** button in the message view or right-click in the message list.
   - Conditions are suggested: list, sender, domain, alias, subject without numbers.
-  - The rule lands in the **best place**. Extending an existing block is preferred: join the list, extend `anyof` or convert to `anyof`. Otherwise a new block is created.
+  - The rule lands in the **best place**. Extending an existing block that tests the same header is preferred: join the list, extend `anyof` or convert to `anyof`. Otherwise a new block is created.
   - The **simulator checks** whether the mail really ends up there afterwards. If an earlier block catches it, the rule is placed before that block, with `stop` if needed.
   - If there is only one active script, the window does not ask for the filter but for the **section**: automatic, a specific one, end of the file or a new one. Automatic means: the section whose rules do the same or move into the same folder, otherwise the one whose title matches the folder. Values still prefer to join an existing list.
   - If a later block would move the mail elsewhere, the new rule in its section ends with `stop`.
@@ -59,7 +59,7 @@ Inbox Zero / Claude ── MCP ──────────────┤
 
 ### Installation
 
-Download the `.xpi` from the [latest release](https://github.com/Broton-Your-bro-for-Proton/Sieve-Buddy/releases/latest) and drop it onto Thunderbird's **Add-ons and Themes** page.
+Download `sieve-buddy-<version>.xpi` from the [latest release](https://github.com/Broton-Your-bro-for-Proton/Sieve-Buddy/releases/latest) and drop it onto Thunderbird's **Add-ons and Themes** page. Versions after 0.6.6 update through Thunderbird's normal add-on update check; 0.6.6 and earlier cannot, so install the latest release once more.
 
 > [!NOTE]
 > Since 0.6.3 the add-on ID is `sieve-buddy@hypercrisis`. A test version up to 0.6.2 does not update to it: remove the old version first. Your Sieve scripts stay on the server; sign in again afterwards.
@@ -74,6 +74,24 @@ npm run build    # dist/*.zip (installable as .xpi)
 ```
 
 In Thunderbird: menu ☰ → **Add-ons and Themes** → gear ⚙ → **Debug Add-ons** → "Load Temporary Add-on" → `addon/manifest.json`. For an update click **"Reload"** there instead of removing it, otherwise the sign-in is gone.
+
+## 📐 How your script is read
+
+Scripts look different depending on who wrote them. The add-on and the service detect the layout of each script on their own; there is nothing to set.
+
+| Layout | What happens with a new rule |
+| --- | --- |
+| Headings such as `### Shops ###` or `# ===== Shops =====` | It goes into the matching section. |
+| One comment per rule (`# Amazon`, Roundcube's `# rule:[Amazon]`) | The comments name their rules and are no sections. A new rule goes next to the rules for the same folder, Roundcube files get a `# rule:[…]` line for it. |
+| No comments | It goes next to the rules for the same folder when no later rule can see a difference, else to the end, before catch-all rules. |
+| Nextcloud Mail blocks (`### … DON'T EDIT ###`) | Nothing is changed inside them; the rule goes outside, where Nextcloud Mail keeps it. |
+| SnappyMail, RainLoop, Horde Ingo | These apps rewrite the whole script when their filters are saved. The rule window warns that a rule added here may be lost then. |
+| Proton filters with one rule each | A rule that fits no filter gets a filter of its own. |
+
+In every layout, a sample message (the mail the rule comes from) is run through all filters first: if an earlier rule would catch it, the new rule goes before that rule, with `stop` if needed. A value only joins a block that tests the same header, so a sender never ends up in a spam or mailing list rule.
+
+> [!TIP]
+> Long scripts are easiest to keep in order with headings. **Suggest sections** in the manager adds them to a file without headings, without reordering any rule.
 
 ## 🐳 Docker service with MCP
 
@@ -180,7 +198,10 @@ Proton's "Sign in with another device" (session fork) would be more elegant, but
 |---|---|
 | `npm test` | core: SRP, linter (both dialects), parser, merging, planner, simulator, templates, login guard, translations |
 | `npm run test:server` | service: MCP with a real client, login flow, handover, guard, ManageSieve client and provider, JMAP provider |
-| `npm run lint` | `web-ext lint` for the add-on |
+| `npm run lint` | `web-ext lint` for the add-on as released on GitHub |
+| `npm run lint:store` | `web-ext lint` for the addons.thunderbird.net build, which has no `update_url` |
+| `npm run setup:thunderbird` | downloads Thunderbird 153 ESR into `.cache/` (or pass a version, for example `162.0` or `163.0b4`) |
+| `npm run test:e2e` | the add-on in a real Thunderbird against the fake Proton API and, through the service, the fake ManageSieve server: sign-in, editing, new filters, a rule from a mail |
 | `npm run fake-proton` | local Proton stand-in with real SRP, 2FA and captcha (`FAKE_TOTP=1 FAKE_CAPTCHA=1`) |
 | `npm run fake-managesieve` | small ManageSieve server on port 4190 |
 | `npm run fake-jmap` | small JMAP server with JMAP for Sieve on port 18090 |

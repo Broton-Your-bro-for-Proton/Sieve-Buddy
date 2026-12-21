@@ -1,0 +1,117 @@
+name: CI
+
+# Tests, lint and the e2e suite in a real Thunderbird: the current ESR, the
+# newest release and the beta. Runs daily on main, so a new Thunderbird that
+# breaks the add-on turns it red for the agent run weeks before most users get
+# it. release-intake and the agent run start it with workflow_dispatch on their
+# branches, because a PR opened with the workflow token starts no workflow.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '47 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix server --no-audit --no-fund
+      - run: npm run test:all
+      - run: npm run lint
+      - run: npm run lint:store
+      # CodeMirror and bcryptjs ship as copies in addon/vendor. A dependency
+      # update that does not refresh them would leave the add-on on the old code.
+      - name: Vendored files match node_modules
+        run: |
+          npm run vendor
+          # Intent-to-add makes a copied file that was never committed show up.
+          git add -N addon/vendor
+          git diff --exit-code -- addon/vendor
+      - name: Service image builds
+        run: docker build -t sieve-buddy-ci .
+
+  e2e:
+    name: e2e
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix server --no-audit --no-fund
+      - id: tb
+        run: node scripts/thunderbird-targets.mjs
+      - name: e2e against the newest release
+        env:
+          TB: ${{ steps.tb.outputs.release }}
+        run: node scripts/fetch-thunderbird.mjs "$TB" && node test/e2e/run.mjs ".cache/thunderbird/$TB/core/thunderbird.exe"
+      - name: e2e against the current ESR
+        env:
+          TB: ${{ steps.tb.outputs.esr }}
+        run: node scripts/fetch-thunderbird.mjs "$TB" && node test/e2e/run.mjs ".cache/thunderbird/$TB/core/thunderbird.exe"
+      - name: e2e against the beta
+        if: steps.tb.outputs.beta != ''
+        env:
+          TB: ${{ steps.tb.outputs.beta }}
+        run: node scripts/fetch-thunderbird.mjs "$TB" && node test/e2e/run.mjs ".cache/thunderbird/$TB/core/thunderbird.exe"
+
+  # The only required status check. Add every new job to "needs" and to the
+  # test below, so the ruleset never has to change.
+  check:
+    name: check
+    needs: [test, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write # required to report a dispatched run on its commit
+    steps:
+      - name: Require all jobs to succeed
+        id: result
+        run: test "${{ needs.test.result }}" = "success" && test "${{ needs.e2e.result }}" = "success"
+      # A PR lists the checks of pull_request and push runs only. A dispatched
+      # run (a candidate, an agent fix) reports as the commit status "check",
+      # which the PR lists and the required check accepts.
+      - name: Report on the commit
+        if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.result.outcome == 'success' && 'success' || 'failure' }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" -f state="${STATE}" -f context=check \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

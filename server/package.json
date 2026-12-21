@@ -1,6 +1,6 @@
 {
   "name": "proton-sieve-server",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Sieve service: REST API and MCP server for Proton and ManageSieve servers, sharing the core with the Thunderbird add-on",
@@ -14,7 +14,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "bcryptjs": "2.4.3",
     "zod": "4.6.7"
   }

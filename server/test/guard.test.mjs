@@ -33,26 +33,20 @@ after(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-test('abuse response pauses logins; retries never reach Proton', async () => {
+test('abuse response points to the Proton web login and does not pause logins', async () => {
   const first = await post('/api/login', { username: 'test@proton.local', password: 'test123' });
   assert.equal(first.status, 400);
-  assert.match(first.body.error, /unusual activity/);
+  assert.match(first.body.error, /unusual activity.*Proton web login, then try again/);
   assert.equal(first.body.proton.code, 2028);
 
-  const authCalls = () => fake.state.requests.filter((r) => r.path === 'core/v4/auth').length;
-  const before = authCalls();
   const second = await post('/api/login', { username: 'test@proton.local', password: 'test123' });
   assert.equal(second.status, 400);
-  assert.match(second.body.error, /Login paused until/);
-  assert.equal(authCalls(), before, 'blocked attempt must not contact Proton');
-  assert.equal(fake.state.requests.filter((r) => r.path === 'core/v4/auth/info').length, 1);
+  assert.match(second.body.error, /Proton web login, then try again/);
+  assert.equal(fake.state.requests.filter((r) => r.path === 'core/v4/auth/info').length, 2, 'the retry reaches Proton');
 
   const status = await (await fetch(`${base}/api/status`, { headers: { Authorization: `Bearer ${TOKEN}` } })).json();
-  assert.ok(status.loginGuard.blockedUntil > Date.now() + 23 * 3600_000);
+  assert.equal(status.loginGuard.blockedUntil, null);
   assert.equal(status.loginGuard.lastError.code, 2028);
-
-  const reset = await post('/api/login/reset-guard');
-  assert.equal(reset.body.loginGuard.blockedUntil, null);
 });
 
 test('unsolved captcha continuations count as attempts and stop after three', async () => {

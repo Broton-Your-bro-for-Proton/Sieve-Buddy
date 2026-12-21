@@ -1,6 +1,6 @@
 {
   "name": "proton-sieve-thunderbird",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Sieve filter manager: Thunderbird add-on and Docker/MCP service for Proton and ManageSieve servers",
@@ -8,10 +8,13 @@
   "scripts": {
     "vendor": "node scripts/vendor.mjs",
     "test": "node --test test/*.test.mjs",
-    "lint": "web-ext lint --source-dir addon",
+    "lint": "web-ext lint --source-dir addon --self-hosted",
+    "lint:store": "node scripts/package.mjs && web-ext lint --source-dir dist/atn",
     "build": "web-ext build --source-dir addon --artifacts-dir dist --overwrite-dest",
     "test:server": "npm --prefix server test",
     "test:all": "npm test && npm run test:server",
+    "test:e2e": "node test/e2e/run.mjs",
+    "setup:thunderbird": "node scripts/fetch-thunderbird.mjs",
     "docker:build": "docker build -t proton-sieve-service .",
     "fake-proton": "node scripts/fake-proton.mjs",
     "preview": "node scripts/serve.mjs",
@@ -23,6 +26,6 @@
   "devDependencies": {
     "bcryptjs": "2.4.3",
     "codemirror": "5.65.18",
-    "web-ext": "10.8.0"
+    "web-ext": "10.10.0"
   }
 }

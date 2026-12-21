@@ -1,10 +1,10 @@
 # Proton Sieve Service: web login, REST API and MCP server (shares addon/lib with the Thunderbird add-on)
-FROM node:22.11.0-alpine AS deps
+FROM node:22.23.5-alpine AS deps
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev --no-fund --no-audit
 
-FROM node:22.11.0-alpine
+FROM node:22.23.5-alpine
 ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data
