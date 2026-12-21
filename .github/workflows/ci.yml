@@ -9,6 +9,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # Docs alone build nothing. Not on pull requests, where the checks are required.
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
     branches: [main]
   schedule:
