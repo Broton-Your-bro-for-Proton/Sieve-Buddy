@@ -6,6 +6,7 @@
 - Never rename a storage key, stored value, message ID, CSS class or URL because of language or spelling.
 - Core logic goes into `addon/lib/` so the add-on and the service share it and `npm test` covers it without Thunderbird.
 - No runtime dependencies in the add-on besides the vendored CodeMirror and bcryptjs.
+- CI (`.github/workflows/ci.yml`) runs `npm run test:all`, `npm run lint`, checks that `addon/vendor` matches `node_modules` and builds the service image. Its `check` job is the required status check. An update of CodeMirror or bcryptjs needs `npm run vendor` in the same PR.
 
 ## German and umlauts outside the locale files
 
