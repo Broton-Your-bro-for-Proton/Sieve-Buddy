@@ -74,8 +74,10 @@ jobs:
   run:
     needs: find
     if: needs.find.outputs.report != ''
-    runs-on: windows-latest
-    # A fix, its CI, release-intake, the candidate's CI and release.yml in a row.
+    # Linux: the action cannot install Claude Code on Windows. The e2e suite
+    # runs on Windows in CI, which the agent starts on its branches.
+    runs-on: ubuntu-latest
+    # A fix with its CI runs, the intake, the candidate's CI and release.yml.
     timeout-minutes: 330
     permissions:
       contents: write # required to push fix branches and delete discarded candidates
@@ -147,15 +149,14 @@ jobs:
             CI failed on main (the daily run tests main against the current ESR,
             the newest release and the beta): read gh run view --log-failed.
             Rerun it once for an infrastructure failure. For a real breakage on a
-            new Thunderbird release or beta, reproduce it on this Windows runner:
-            npm ci, npm ci --prefix server, node scripts/fetch-thunderbird.mjs
-            <version>, then node test/e2e/run.mjs
-            .cache/thunderbird/<version>/core/thunderbird.exe. Fix it with the
-            smallest change on a short-lived branch outside automation/, and make
-            the e2e suite pass against the current ESR, the newest release and
-            the beta (node scripts/thunderbird-targets.mjs), plus npm run
-            test:all and npm run lint. Open a PR, gh workflow run ci.yml --ref
-            <branch>, wait for it to pass and merge the PR with gh pr merge
+            new Thunderbird release or beta, read the failing e2e checks in the
+            log. The e2e suite needs Windows and this runner is Linux, so test
+            through CI: push the smallest fix to a short-lived branch outside
+            automation/, gh workflow run ci.yml --ref <branch> (the suite against
+            the current ESR, the newest release and the beta) and read its
+            result. Repeat until CI passes, and npm ci, npm ci --prefix server,
+            npm run test:all and npm run lint pass here. Open a PR and merge it
+            with gh pr merge
             --squash --delete-branch --match-head-commit <sha>. A merge with the
             workflow token starts no CI on main: gh workflow run ci.yml --ref
             main and wait for it. Then gh workflow run release-intake.yml, wait
@@ -166,7 +167,8 @@ jobs:
             Dependency PR (opened by Dependabot): merge patch and minor updates
             whose check passed, with gh pr merge --squash --delete-branch
             --match-head-commit <sha>. An update of codemirror or bcryptjs needs
-            npm ci and npm run vendor committed to its branch first; then
+            npm ci and npm run vendor committed to its branch first (vendored
+            files keep LF line endings); then
             gh workflow run ci.yml --ref <branch> and wait for it. Never merge a
             major update: write it to $RUNNER_TEMP/needs-owner. After the
             merges, gh workflow run ci.yml --ref main and wait for it. When a
