@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix server --no-audit --no-fund
+      - run: npm run test:all
+      - run: npm run lint
+      # CodeMirror and bcryptjs ship as copies in addon/vendor. A dependency
+      # update that does not refresh them would leave the add-on on the old code.
+      - name: Vendored files match node_modules
+        run: npm run vendor && git diff --exit-code -- addon/vendor
+      - name: Service image builds
+        run: docker build -t sieve-buddy-ci .
+
+  # The only required status check. Add every new job to "needs" and to the
+  # test below, so the ruleset never has to change.
+  check:
+    name: check
+    needs: [test]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all jobs to succeed
+        run: test "${{ needs.test.result }}" = "success"
