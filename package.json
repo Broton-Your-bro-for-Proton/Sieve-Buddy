@@ -26,6 +26,6 @@
   "devDependencies": {
     "bcryptjs": "2.4.3",
     "codemirror": "5.65.18",
-    "web-ext": "10.8.0"
+    "web-ext": "10.10.0"
   }
 }
