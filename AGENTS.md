@@ -22,7 +22,7 @@ Test data is English. Exceptions are deliberate and stay:
 A change counts as checked only when:
 
 1. `npm run test:all` passes (core and service).
-2. `npm run lint` passes (`web-ext lint`).
+2. `npm run lint` and `npm run lint:store` pass (`web-ext lint`), and `npm run test:e2e` passes in a real Thunderbird (CI runs it against the current ESR, the newest release and the beta).
 3. A change to a provider or to the simulator also passes against the real servers: `npm run dovecot:up` and `npm run stalwart:up`, then the two commands under "Developing and testing" in the README.
 4. Every touched add-on page was looked at in English and in German. `npm run preview` serves the pages at `http://localhost:8765/manager/manager.html`, `?lang=de` switches to German. A change to the manifest, the background script or the message display action is also loaded in Thunderbird via "Load Temporary Add-on", once with an English and once with a German UI.
 5. A change to the service was looked at in the running container: `docker compose up -d --build`, then the web UI at `http://localhost:8080`, with `LOCALE=en` and `LOCALE=de` if texts changed.
@@ -40,3 +40,23 @@ Proton has no test environment. Behavior of the real Proton API remains a manual
   screenshot when there is a UI, GitHub alerts for warnings.
 - The repository is private, so badges are static shields.io badges; keep
   their values (Thunderbird version, status) in sync with the manifest.
+
+## Releases
+
+- A release carries `sieve-buddy-<version>.xpi` (GitHub build, with `update_url`) and `sieve-buddy-<version>-atn.xpi` (addons.thunderbird.net, without it). `node scripts/package.mjs` packs both and writes `updates.json`, which installed copies read from `main`.
+- Releases go through `.github/workflows/release-intake.yml` and `release.yml`. Dependency updates and fixes of the agent run are released automatically. Changes of the owner wait for a check with a real Proton account; after it, the owner runs release-intake with `include_owner_changes`.
+
+## Automation
+
+| Upstream | Kind | Intake | Release |
+|---|---|---|---|
+| Thunderbird (product-details.mozilla.org) | Dependency (host application) | `.github/workflows/ci.yml`, daily on `main`: e2e against the current ESR, the newest release and the beta | Fixes through the agent run, then automatic |
+| npm packages, base image | Dependencies | Dependabot PRs, merged by the agent run (patch and minor) | Automatic through `release-intake.yml` when only bots changed what ships |
+
+- No gap for users: the add-on sets no `strict_max_version`, so every Thunderbird runs it. The daily CI run tests the beta about four weeks before its release, and a failure reaches the agent run, which fixes and releases.
+- Protected features: sign-in, listing, editing, creating and switching filters, and a rule from a displayed mail are proven by `test/e2e/run.mjs` against the fake Proton API, and the same editing through the service against the fake ManageSieve server; `npm run test:all` covers the logic. Real Proton behavior stays a manual check.
+- CI: `.github/workflows/ci.yml`; its `check` job is the required status check. A PR opened with the workflow token starts no workflow, so release-intake and the agent start CI with `gh workflow run ci.yml --ref <branch>`, which reports the commit status `check`; `release.yml` waits for it.
+- Agent run: `.github/workflows/update-agent.yml`, daily, only when a candidate, a failed intake or CI run, or a Dependabot PR waits. It fixes the add-on, merges dependency updates and releases only through `release.yml`. Updates of actions change workflow files and stay with the owner.
+- Recovery: run `release.yml` again with the same `pr` and `run_id`.
+- Pause: repository variable `UPDATE_AGENT=false`.
+- Releases made by this automation need no confirmation. Everything else that touches the release path does.

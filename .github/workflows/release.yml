@@ -1,0 +1,114 @@
+name: release
+
+# Merges a candidate PR from release-intake and publishes the exact XPIs
+# that run tested. Also the recovery path: rerun with the same inputs after
+# a failure; a merged PR is not merged again.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Candidate PR number
+        required: true
+        type: string
+      run_id:
+        description: release-intake run that tested this candidate
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # required to merge the candidate and publish the release
+      pull-requests: write # required to merge the candidate PR, never to approve it
+      actions: read # required to read the tested run and its XPI
+      checks: read # required to wait for CI on the candidate
+      statuses: read # required to read the candidate's status rollup
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ inputs.pr }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the tested run
+        id: run
+        run: |
+          set -euo pipefail
+          read -r name conclusion sha < <(gh run view "$RUN_ID" --json workflowName,conclusion,headSha \
+            --jq '"\(.workflowName) \(.conclusion) \(.headSha)"')
+          [[ "$name" == release-intake && "$conclusion" == success ]] || { echo "Run $RUN_ID is not a green release-intake run"; exit 1; }
+          read -r state head cross author < <(gh pr view "$PR" --json state,headRefOid,isCrossRepository,author \
+            --jq '"\(.state) \(.headRefOid) \(.isCrossRepository) \(.author.login)"')
+          # Only a PR the workflow token opened from this repository.
+          [[ "$cross" == false && "$author" == app/github-actions ]] || { echo "PR $PR is not a candidate"; exit 1; }
+          # The candidate commit is the PR head; its parent is the run's checkout.
+          [[ "$(git rev-parse "$head^")" == "$sha" ]] || { echo "PR $PR was not built by run $RUN_ID"; exit 1; }
+          # Merging onto a main whose add-on moved on would publish untested code.
+          if [[ "$state" == OPEN ]]; then
+            git diff --quiet "$sha" HEAD -- addon server/src server/package.json server/package-lock.json Dockerfile || { echo "main differs from the candidate"; exit 1; }
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+      - name: Wait for CI on the candidate
+        if: steps.run.outputs.state == 'OPEN'
+        # release-intake starts CI on the branch. The check job appears only
+        # after the others finished, so wait for it by name.
+        run: |
+          set -euo pipefail
+          for _ in $(seq 120); do
+            bucket="$(gh pr checks "$PR" --json name,bucket --jq '[.[] | select(.name == "check")][0].bucket // ""' || true)"
+            case "$bucket" in
+              pass) exit 0 ;;
+              fail | cancel | skipping) echo "CI did not pass on PR $PR"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "CI did not finish on PR $PR"
+          exit 1
+      - name: Merge the candidate
+        if: steps.run.outputs.state == 'OPEN'
+        env:
+          HEAD: ${{ steps.run.outputs.head }}
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # main may have moved while CI ran.
+          git fetch -q origin main
+          git diff --quiet "$SHA" FETCH_HEAD -- addon server/src server/package.json server/package-lock.json Dockerfile || { echo "main differs from the candidate"; exit 1; }
+          if [[ "$(gh pr view "$PR" --json changedFiles --jq .changedFiles)" == 0 ]]; then
+            # Nothing to merge: main already is the candidate.
+            gh pr close "$PR" --delete-branch
+          else
+            gh pr merge "$PR" --squash --delete-branch --match-head-commit "$HEAD"
+          fi
+      - name: Publish the tested XPIs
+        env:
+          HEAD: ${{ steps.run.outputs.head }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin main "$HEAD"
+          # The released add-on must be the tested one.
+          git diff --quiet origin/main "$HEAD" -- addon server/src server/package.json server/package-lock.json Dockerfile || { echo "main differs from the candidate"; exit 1; }
+          version="$(git show origin/main:addon/manifest.json | jq -r .version)"
+          gh run download "$RUN_ID" --name xpi --dir dist
+          test -f "dist/sieve-buddy-${version}.xpi"
+          test -f "dist/sieve-buddy-${version}-atn.xpi"
+          if gh release view "v${version}" > /dev/null 2>&1; then
+            echo "v${version} is already published"
+          else
+            # The -atn build is the tested file for the addons.thunderbird.net upload.
+            gh release create "v${version}" "dist/sieve-buddy-${version}.xpi" "dist/sieve-buddy-${version}-atn.xpi" \
+              --target "$(git rev-parse origin/main)" --title "v${version}" --generate-notes --latest
+          fi

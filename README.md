@@ -59,7 +59,7 @@ Inbox Zero / Claude ── MCP ──────────────┤
 
 ### Installation
 
-Download the `.xpi` from the [latest release](https://github.com/Broton-Your-bro-for-Proton/Sieve-Buddy/releases/latest) and drop it onto Thunderbird's **Add-ons and Themes** page.
+Download `sieve-buddy-<version>.xpi` from the [latest release](https://github.com/Broton-Your-bro-for-Proton/Sieve-Buddy/releases/latest) and drop it onto Thunderbird's **Add-ons and Themes** page. Versions after 0.6.6 update through Thunderbird's normal add-on update check; 0.6.6 and earlier cannot, so install the latest release once more.
 
 > [!NOTE]
 > Since 0.6.3 the add-on ID is `sieve-buddy@hypercrisis`. A test version up to 0.6.2 does not update to it: remove the old version first. Your Sieve scripts stay on the server; sign in again afterwards.
@@ -198,7 +198,10 @@ Proton's "Sign in with another device" (session fork) would be more elegant, but
 |---|---|
 | `npm test` | core: SRP, linter (both dialects), parser, merging, planner, simulator, templates, login guard, translations |
 | `npm run test:server` | service: MCP with a real client, login flow, handover, guard, ManageSieve client and provider, JMAP provider |
-| `npm run lint` | `web-ext lint` for the add-on |
+| `npm run lint` | `web-ext lint` for the add-on as released on GitHub |
+| `npm run lint:store` | `web-ext lint` for the addons.thunderbird.net build, which has no `update_url` |
+| `npm run setup:thunderbird` | downloads Thunderbird 153 ESR into `.cache/` (or pass a version, for example `162.0` or `163.0b4`) |
+| `npm run test:e2e` | the add-on in a real Thunderbird against the fake Proton API and, through the service, the fake ManageSieve server: sign-in, editing, new filters, a rule from a mail |
 | `npm run fake-proton` | local Proton stand-in with real SRP, 2FA and captcha (`FAKE_TOTP=1 FAKE_CAPTCHA=1`) |
 | `npm run fake-managesieve` | small ManageSieve server on port 4190 |
 | `npm run fake-jmap` | small JMAP server with JMAP for Sieve on port 18090 |
