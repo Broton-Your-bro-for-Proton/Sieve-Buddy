@@ -437,7 +437,8 @@ try {
     await client?.send('Marionette:Quit', { flags: ['eForceQuit'] });
   } catch {}
   setTimeout(() => tb.kill(), 3000).unref();
-  await new Promise((r) => tb.once('exit', r));
+  // A Thunderbird that crashed at startup has exited already.
+  if (tb.exitCode === null && tb.signalCode === null) await new Promise((r) => tb.once('exit', r));
   for (const server of [service.server, proton.server]) server.closeAllConnections?.();
   await new Promise((r) => service.server.close(r));
   await sieve.close();

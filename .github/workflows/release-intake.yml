@@ -44,17 +44,29 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          OWNER: ${{ inputs.include_owner_changes }}
+          # Only a person may release the owner's changes, never the agent run.
+          OWNER: ${{ inputs.include_owner_changes && github.triggering_actor != 'github-actions[bot]' }}
+          SHIPPED: addon server/src server/package.json server/package-lock.json Dockerfile scripts/package.mjs scripts/vendor.mjs
         run: |
           set -euo pipefail
-          # The newest release, a pre-release too: its version is taken.
-          tag="$(gh release list --limit 1 --json tagName --jq '.[0].tagName')"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected latest release: $tag"; exit 1; }
-          if git diff --quiet "$tag" HEAD -- addon server/src server/package.json server/package-lock.json Dockerfile; then
+          # The newest release, a pre-release too, sets the version; the
+          # latest stable release is what users have, so the authors count
+          # from there: an owner change in a pre-release is not checked yet.
+          tag="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          stable="$(gh release view --json tagName --jq .tagName)"
+          for t in "$tag" "$stable"; do
+            [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected release: $t"; exit 1; }
+          done
+          # shellcheck disable=SC2086 # SHIPPED is a list of paths
+          if git diff --quiet "$tag" HEAD -- $SHIPPED; then
             echo "Nothing shipped changed since $tag"
             exit 0
           fi
-          others="$(git log --format='%an' "$tag..HEAD" | grep -v -x -e 'dependabot\[bot\]' -e 'github-actions\[bot\]' | sort -u | paste -sd ' ' || true)"
+          # Authors and co-authors of every shipped change since the stable
+          # release; owner work squashed into a bot PR shows as a co-author.
+          # shellcheck disable=SC2086
+          others="$(git log --format='%an%n%(trailers:key=Co-authored-by,valueonly)' "$stable..HEAD" -- $SHIPPED \
+            | sed 's/ *<.*//' | grep -v -x -e '' -e 'dependabot\[bot\]' -e 'github-actions\[bot\]' | sort -u | paste -sd ' ' || true)"
           if [[ -n "$others" && "$OWNER" != true ]]; then
             echo "Changes of the owner since $tag wait for a release by the owner"
             exit 0
@@ -182,7 +194,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
           git add addon/manifest.json package.json package-lock.json server/package.json server/package-lock.json updates.json
-          git commit -m "$title"
+          # Empty when a merged PR already set everything: the PR still
+          # carries the tested run to release.yml, which closes it unmerged.
+          git commit --allow-empty -m "$title"
           git push origin "$BRANCH"
           # A PR opened with the workflow token starts no workflow on its own.
           # CI starts first: a PR is only left open once everything before it

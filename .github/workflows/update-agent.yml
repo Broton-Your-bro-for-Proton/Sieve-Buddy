@@ -20,7 +20,7 @@ concurrency:
 
 env:
   # What ships: the add-on and the service.
-  SHIPPED: addon server/src server/package.json server/package-lock.json Dockerfile
+  SHIPPED: addon server/src server/package.json server/package-lock.json Dockerfile scripts/package.mjs scripts/vendor.mjs
 
 jobs:
   find:
@@ -75,7 +75,8 @@ jobs:
     needs: find
     if: needs.find.outputs.report != ''
     runs-on: windows-latest
-    timeout-minutes: 120
+    # A fix, its CI, release-intake, the candidate's CI and release.yml in a row.
+    timeout-minutes: 330
     permissions:
       contents: write # required to push fix branches and delete discarded candidates
       pull-requests: write # required to open and merge fix and dependency PRs
@@ -129,7 +130,9 @@ jobs:
                a candidate PR yourself.
             4. Confirm the release v<version> is public and marked latest.
             If release.yml stops with "main differs from the candidate", discard
-            the candidate.
+            the candidate. When a merged candidate has no release because
+            release.yml failed after the merge, run release.yml again with the
+            same pr and run_id.
 
             Discard a candidate: close its PR, delete its branch, then
             gh workflow run release-intake.yml, wait for it and handle the fresh
@@ -153,22 +156,28 @@ jobs:
             the beta (node scripts/thunderbird-targets.mjs), plus npm run
             test:all and npm run lint. Open a PR, gh workflow run ci.yml --ref
             <branch>, wait for it to pass and merge the PR with gh pr merge
-            --squash --delete-branch --match-head-commit <sha>. Then gh workflow
-            run release-intake.yml, wait for it and handle its candidate in this
-            run. When release-intake reports changes of the owner waiting for a
-            release, the fix cannot ship without them: write that to
-            $RUNNER_TEMP/needs-owner.
+            --squash --delete-branch --match-head-commit <sha>. A merge with the
+            workflow token starts no CI on main: gh workflow run ci.yml --ref
+            main and wait for it. Then gh workflow run release-intake.yml, wait
+            for it and handle its candidate in this run. When release-intake
+            reports changes of the owner waiting for a release, the fix cannot
+            ship without them: write that to $RUNNER_TEMP/needs-owner.
 
             Dependency PR (opened by Dependabot): merge patch and minor updates
             whose check passed, with gh pr merge --squash --delete-branch
             --match-head-commit <sha>. An update of codemirror or bcryptjs needs
             npm ci and npm run vendor committed to its branch first; then
             gh workflow run ci.yml --ref <branch> and wait for it. Never merge a
-            major update: write it to $RUNNER_TEMP/needs-owner. When a merged
-            update changed what ships, gh workflow run release-intake.yml at the
-            end, wait for it and handle its candidate in this run.
+            major update: write it to $RUNNER_TEMP/needs-owner. After the
+            merges, gh workflow run ci.yml --ref main and wait for it. When a
+            merged update changed what ships, gh workflow run release-intake.yml,
+            wait for it and handle its candidate in this run; when it reports
+            changes of the owner waiting for a release, write that to
+            $RUNNER_TEMP/needs-owner.
 
             Rules:
+            - Never pass include_owner_changes to release-intake. Changes of the
+              owner ship only after the owner checked them with a real account.
             - Never contact mail.proton.me or any real mail server. The tests use
               the fakes in scripts/ and the service in-process.
             - American English in everything you write to the repository or
@@ -228,10 +237,10 @@ jobs:
           ci="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --limit 1 \
             --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')"
           [[ "${ci}" != "completed failure" ]] || left+="CI on main is red"$'\n'
-          tag="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')"
+          tag="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
           # shellcheck disable=SC2086 # SHIPPED is a list of paths
-          if [[ -n "$(git log --format='%an' "${tag}..HEAD" -- ${SHIPPED} | grep -x 'github-actions\[bot\]' || true)" ]]; then
-            left+="A fix of the agent run is on main without a release since ${tag}"$'\n'
+          if [[ -n "$(git log --format='%an' "${tag}..HEAD" -- ${SHIPPED} | grep -x -e 'github-actions\[bot\]' -e 'dependabot\[bot\]' || true)" ]]; then
+            left+="A fix or dependency update is on main without a release since ${tag}"$'\n'
           fi
           if [[ -n "${left}" ]]; then
             printf '%s' "${left}"
