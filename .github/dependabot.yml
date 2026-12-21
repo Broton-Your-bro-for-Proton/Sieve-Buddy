@@ -86,9 +86,6 @@ updates:
           - "*"
     cooldown:
       default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
     open-pull-requests-limit: 3
     commit-message:
       prefix: ci
@@ -102,9 +99,6 @@ updates:
       timezone: Europe/Berlin
     cooldown:
       default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
     open-pull-requests-limit: 3
     commit-message:
       prefix: deps
