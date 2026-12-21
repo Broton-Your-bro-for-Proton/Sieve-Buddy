@@ -3,7 +3,7 @@ version: 2
 # Root: web-ext for lint and build, plus CodeMirror and bcryptjs, which ship
 # as copies in addon/vendor (run `npm run vendor` in their update PRs; CI
 # fails until the copies match). server/: the service's runtime packages.
-# Docker: the service's base image.
+# Docker: the service's base image, without Node.js majors.
 updates:
   - package-ecosystem: npm
     directory: /
@@ -15,6 +15,10 @@ updates:
     groups:
       development-dependencies:
         dependency-type: development
+        # Their own PRs: each needs `npm run vendor` before CI passes.
+        exclude-patterns:
+          - codemirror
+          - bcryptjs
         update-types:
           - minor
           - patch
@@ -30,6 +34,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: deps
+    ignore:
+      # CodeMirror 6 is a rewrite that scripts/vendor.mjs does not cover.
+      - dependency-name: codemirror
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: npm
     directory: /server
@@ -91,11 +100,6 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
-    groups:
-      security:
-        applies-to: security-updates
-        patterns:
-          - "*"
     cooldown:
       default-days: 7
       semver-major-days: 30
@@ -104,3 +108,8 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: deps
+    ignore:
+      # A new Node.js major for the service is a deliberate change.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major

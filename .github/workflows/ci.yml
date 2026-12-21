@@ -37,7 +37,9 @@ jobs:
       # CodeMirror and bcryptjs ship as copies in addon/vendor. A dependency
       # update that does not refresh them would leave the add-on on the old code.
       - name: Vendored files match node_modules
-        run: npm run vendor && git diff --exit-code -- addon/vendor
+        run: |
+          npm run vendor
+          git status --porcelain -- addon/vendor | tee /dev/stderr | (! grep -q .)
       - name: Service image builds
         run: docker build -t sieve-buddy-ci .
 
