@@ -24,7 +24,7 @@
     "stalwart:up": "docker run -d --name sieve-stalwart -e STALWART_RECOVERY_ADMIN=admin:test12345 -p 127.0.0.1:18480:8080 stalwartlabs/stalwart:v1.0.3"
   },
   "devDependencies": {
-    "bcryptjs": "2.4.3",
+    "bcryptjs": "3.0.3",
     "codemirror": "5.65.21",
     "web-ext": "10.10.0"
   }
